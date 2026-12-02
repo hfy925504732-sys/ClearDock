@@ -2381,6 +2381,10 @@ ipcMain.handle('sys:depth-mask', async (_e, rect) => {
     const sliced = depthEngine.sliceForegroundMask(rx, ry, rw, rh, undefined, hiResCrop);
     sliced.v = depthVersion;
     sliced.source = depthEngine.getCachedFrame()?.source || '';
+    if (!sliced.ok && sliced.reason === 'no-depth-cache') {
+      // 缓存尚未就绪时标记 covered=true，通知前端 2.5 秒后自动重试，绝不永久失去景深
+      sliced.covered = true;
+    }
     console.log(`[depth] slice v=${depthVersion} (${rx.toFixed(2)},${ry.toFixed(2)},${rw.toFixed(2)},${rh.toFixed(2)}) hi=${hiResCrop ? 1 : 0} -> ok=${sliced.ok} fg=${sliced.fgPct || 0}% gap=${sliced.gap || 0} png=${(sliced.png || '').length}B ${sliced.reason || ''}`);
     return sliced;
   } catch (e) {

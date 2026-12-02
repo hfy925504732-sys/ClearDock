@@ -513,9 +513,12 @@ internal static class NativeOps
 		return null;
 	}
 
+	static long rejectedWorkerWTicks = -1;
+
 	// 通用真画面一致性交叉校验：防止 Wallpaper Engine 播放 3D/视频壁纸时 PrintWindow 抓到底层过期的 Windows 静态壁纸！
-	static bool VerifyBitmapMatchesVisibleDesktop(System.Drawing.Bitmap bmp, int sw, int sh, long desktopHwnd)
+	static bool VerifyBitmapMatchesVisibleDesktop(System.Drawing.Bitmap bmp, int sw, int sh, long desktopHwnd, out int checkedOut)
 	{
+		checkedOut = 0;
 		if (bmp == null) return false;
 		try
 		{
@@ -542,6 +545,7 @@ internal static class NativeOps
 					}
 				}
 			}
+			checkedOut = checkedCnt;
 			// 只要露出 >=3 个裸露桌面点，且与 WorkerW 抓图平均色差 > 26，即判定 WorkerW 是底层旧静态底图！
 			if (checkedCnt >= 3 && (diffSum / checkedCnt) > 26.0) return false;
 		}
@@ -793,20 +797,32 @@ internal static class NativeOps
 				catch { if (bmp != null) { bmp.Dispose(); bmp = null; } }
 			}
 
-			// 路径 2：Wallpaper Engine 动态壁纸优先直抓底层 WorkerW 渲染窗口，并与真实裸露桌面做 1ms 色彩交叉校验（识破 D3D11/视频壁纸抓到底层旧静态壁纸！）
+			// 路径 2：Wallpaper Engine 动态壁纸优先直抓底层 WorkerW 渲染窗口，并与真实裸露桌面做 1ms 色彩交叉校验
+			// 一旦某张壁纸（weTicks）被识破 WorkerW 返回的是旧底图，记住它直到下次换壁纸，绝不因后来打开窗口而反悔回退！
 			if (bmp == null && weRunning)
 			{
-				bmp = TryCaptureWorkerWBitmap(sw, sh, tw, th, needRgb);
-				if (bmp != null)
+				long curWeTicks = GetWallpaperEngineConfigTicks();
+				if (curWeTicks > 0 && curWeTicks == rejectedWorkerWTicks)
 				{
-					if (VerifyBitmapMatchesVisibleDesktop(bmp, sw, sh, desktopHwnd))
+					// 当前 WE 壁纸已知是 3D/视频硬件渲染（WorkerW 为旧静态图），直接走路径 3 真屏安全抓帧
+				}
+				else
+				{
+					bmp = TryCaptureWorkerWBitmap(sw, sh, tw, th, needRgb);
+					if (bmp != null)
 					{
-						source = "workerw";
-					}
-					else
-					{
-						try { bmp.Dispose(); } catch { }
-						bmp = null;
+						int checkedPts;
+						if (VerifyBitmapMatchesVisibleDesktop(bmp, sw, sh, desktopHwnd, out checkedPts))
+						{
+							if (checkedPts >= 3) rejectedWorkerWTicks = -1;
+							source = "workerw";
+						}
+						else
+						{
+							if (curWeTicks > 0) rejectedWorkerWTicks = curWeTicks;
+							try { bmp.Dispose(); } catch { }
+							bmp = null;
+						}
 					}
 				}
 			}
