@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 桌面小组件统一由独立壁纸层 desktop.html + widgets.js 承载 -->
+
+  <!-- common files panel (grid style, drill-down) -->
+  <div class="folder-panel glass" id="folderPanel">
+    <div class="fp-head">
+      <button class="fp-back" id="fpBack" title="返回上一级">←</button>
+      <span class="fp-title" id="fpTitle">常用位置</span>
+      <span class="fp-hint" id="fpHint">点文件夹进入 · 右键更多</span>
+      <button class="fp-add" id="fpAdd" title="添加文件夹">＋</button>
+    </div>
+    <div class="fp-path" id="fpPath"></div>
+    <div class="fp-list" id="fpList"></div>
+  </div>
+
+  <!-- all-in-one search results -->
+  <div class="search-results glass" id="searchResults"></div>
+
+  <!-- settings 已迁移至独立设置窗口 renderer/settings.html -->
+
+  <!-- the dock unit: top pill (search / music carousel) + icon bar -->
+  <div class="dock" id="dock" data-pos="bottom-center">
+    <div class="dock-stack" id="dockStack">
+      <div class="dock-stack-track" id="dockTrack">
+        <div class="dock-search glass" id="dockSearch">
+          <span class="nb-wave" id="capsuleWave" hidden><i class="nb-wave-fill"><em class="nb-wave-crest"></em></i></span>
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+          <input id="searchInput" type="text" placeholder="搜索 应用 / 文件 / 歌曲 · 输入 ? 问 AI" autocomplete="off" spellcheck="false">
+          <button class="search-vol clipboard-trigger" id="clipboardBtn" type="button" title="剪贴板历史" aria-label="打开剪贴板历史">▤</button>
+          <span class="search-key">Alt+Space</span>
+          <div class="live-activity nowbar" id="liveActivity" role="button" tabindex="0" aria-label="实时窗" hidden>
+            <span class="nb-badge"><span class="live-activity-icon">✦</span></span>
+            <span class="nb-copy">
+              <span class="live-activity-text nb-title"></span>
+              <span class="nb-sub"></span>
+            </span>
+            <span class="nb-right">
+              <button class="nb-act" type="button"></button>
+              <button class="nb-act nb-act2" type="button" hidden></button>
+              <button class="nb-dismiss" type="button" title="关闭" aria-label="关闭" hidden>×</button>
+              <span class="nb-pager" hidden></span>
+            </span>
+            <i class="nb-progress" hidden><b></b></i>
+          </div>
+        </div>
+        <div class="dock-music glass" id="dockMusic">
+          <img class="dm-art" id="dmArt" alt="">
+          <div class="dm-meta" id="dmMeta" title="点击打开音乐播放器（滚轮切换胶囊）">
+            <div class="dm-title-row">
+              <div class="dm-title" id="dmTitle">未在播放</div>
+              <div class="dm-lyric-inline" id="dmLyricInline" hidden><span id="dmLyricTxt"></span></div>
+            </div>
+            <div class="dm-sub" id="dmSub">点击搜索歌曲</div>
+          </div>
+          <div class="dm-ctl">
+            <button id="dmPrev" title="上一首">⏮</button>
+            <button id="dmPlay" title="播放 / 暂停">▶</button>
+            <button id="dmNext" title="下一首">⏭</button>
+            <button id="dmLyric" title="桌面悬浮歌词">词</button>
+            <button id="dmList" title="歌曲列表"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h11"/></svg></button>
+            <button id="dmVol" class="vol-btn" title="点击调节音量 · 滚轮微调 · 右键切换输出设备">
+              <svg class="ic-vol" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path class="wave" d="M16 8a5 5 0 010 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+              <svg class="ic-mute" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 9.5l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="dm-progress"><div class="dm-bar" id="dmBar"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="dock-bar" id="dockBar">
+      <div class="dock-glass" id="dockGlass"><div class="dock-rhythm" id="dockRhythm"><canvas id="rCanvas"></canvas></div></div>
+      <div class="dock-content" id="dockContent">
+        <div class="start" id="startBtn" title="开始菜单">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/><rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg>
+        </div>
+        <div class="dock-ico" id="folderBtn" title="常用文件">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+        </div>
+        <div class="dock-ico" id="searchBtn" title="搜索（Alt + 空格）· 输入 ? 问 AI">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        </div>
+        <div class="divider"></div>
+        <!-- 0.5.0: open File Explorer folder windows (Flip-3D viewer) -->
+        <div class="folder-zone" id="folderZone" style="display:none">
+          <div class="dock-ico fz-ico" id="fzBtn" title="打开的文件夹">
+            <svg viewBox="0 0 28 28" width="24" height="24"><path d="M7 6.5h5l1.6 1.6H22a1.6 1.6 0 011.6 1.6v1" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".45"/><path d="M5.3 9h5l1.6 1.6h8.7a1.6 1.6 0 011.6 1.6v1" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".7"/><path d="M3.5 12.6a1.8 1.8 0 011.8-1.8h4.8l1.8 1.8h9.6a1.8 1.8 0 011.8 1.8v7.4a1.8 1.8 0 01-1.8 1.8H5.3a1.8 1.8 0 01-1.8-1.8z" fill="currentColor" opacity=".92"/></svg>
+            <span class="fz-badge" id="fzBadge">0</span>
+          </div>
+        </div>
+        <div class="divider" id="fzDivider" style="display:none"></div>
+        <div class="app-slots" id="appSlots"></div>
+        <div class="divider" id="runDivider" style="display:none"></div>
+        <div class="running-slots" id="runningSlots"></div>
+        <div class="divider"></div>
+        <div class="tray" id="tray">
+          <div class="tray-item batt" id="trayBatt" title="电池" style="display:none"><span class="batt-ic"><svg width="20" height="12" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="2" width="18" height="10" rx="2"/><rect class="batt-fill" id="battFill" x="3" y="4" width="9" height="6" fill="currentColor" stroke="none"/><rect x="20" y="5" width="3" height="4" fill="currentColor" stroke="none"/></svg></span><span class="batt-pct" id="battPct"></span></div>
+          <div class="tray-clock-wrap" id="trayClockWrap">
+            <div class="tray-clock" id="trayClock">--:--</div>
+            <div class="tray-date" id="trayDate">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- start menu / all apps -->
+  <div class="appgrid glass" id="appGrid">
+    <div class="appgrid-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+      <input id="gridSearch" type="text" placeholder="搜索应用…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="appgrid-list" id="appGridList"></div>
+    <div class="appgrid-foot">
+      <div class="foot-item win-settings" id="winSettingsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>设置</span></div>
+      <div class="power-wrap" id="powerWrap">
+        <div class="power-btn" id="powerBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg><span>关机</span></div>
+        <div class="power-sub" id="powerSub">
+          <div class="foot-item" data-pow="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg><span>锁定</span></div>
+          <div class="foot-item" data-pow="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>重启</span></div>
+          <div class="foot-item" data-pow="shutdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg><span>关机</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 0.5.0: Flip-3D folder viewer -->
+  <div class="flip-view" id="flipView" tabindex="-1">
+    <div class="fv-stage" id="fvStage"></div>
+    <div class="fv-info" id="fvInfo"><div class="fv-name" id="fvName"></div><div class="fv-path" id="fvPath"></div><div class="fv-hint" id="fvHint"></div></div>
+  </div>
+
+  <div class="vol-pop glass" id="volPop">
+    <div class="vp-row">
+      <button class="vp-mute" id="vpMute" title="静音 / 取消静音">
+        <svg class="ic-vol" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 010 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <svg class="ic-mute" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 9.5l6 6m0-6l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <input type="range" id="volSlider" min="0" max="100" value="100">
+      <span class="vol-pct" id="volPct">--</span>
+    </div>
+    <div class="vp-dev" id="vpDev" title="点击切换输出设备">输出设备：—</div>
+  </div>
+
+  <!-- expanded music player (cover click) -->
+  <div class="player-panel glass" id="playerPanel">
+    <div class="pp-head"><span class="pp-title" id="ppTitle">正在播放</span><div class="pp-head-r"><button class="pp-mode" id="plMode" title="播放模式">顺序</button><button class="pp-listbtn" id="ppListBtn" title="歌曲列表"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M19 15v6m0 0l-2.2-2.2M19 21l2.2-2.2" stroke-width="1.8"/></svg></button><button class="pp-close" id="ppClose" title="收起">&times;</button></div></div>
+    <div class="pp-body">
+      <img class="pp-art" id="ppArt" alt="">
+      <div class="pp-meta">
+        <div class="pp-song" id="ppSong">—</div>
+        <div class="pp-artist" id="ppArtist">—</div>
+      </div>
+      <div class="pp-seek">
+        <input type="range" id="ppSeek" min="0" max="1000" value="0">
+        <div class="pp-times"><span id="ppCur">0:00</span><span id="ppTot">0:00</span></div>
+      </div>
+      <div class="pp-ctl">
+        <button id="ppPrev" title="上一首">⏮</button>
+        <button id="ppPlay" title="播放 / 暂停">▶</button>
+        <button id="ppNext" title="下一首">⏭</button>
+        <div class="pp-vol" title="系统音量">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 010 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <input type="range" id="ppVol" min="0" max="100" value="100">
+        </div>
+      </div>
+      <div class="pp-lyrics" id="ppLyrics"><div class="pp-lyric-empty">正在加载歌词…</div></div>
+      <div class="pp-src" id="ppSrc"></div>
+    </div>
+    <!-- 0.4.9: 歌曲列表 (virtualised; its search filters only this list) -->
+    <div class="pp-list" id="ppList" hidden>
+      <div class="pl-bar">
+        <div class="pl-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="plSearch" type="text" placeholder="搜索歌曲列表：歌名 / 歌手 / 专辑 / 拼音首字母" autocomplete="off" spellcheck="false"><button id="plClear" title="清除 (Esc)" hidden>&times;</button></div>
+        <span class="pl-count" id="plCount"></span>
+      </div>
+      <div class="pl-scroll" id="plScroll"><div class="pl-spacer" id="plSpacer"></div></div>
+    </div>
+  </div>
+  <div class="desk-lyrics glass" id="deskLyrics" hidden title="拖动移动 · 右下角调整大小 · 右键切换横/竖排、置顶或透明背景">
+    <div class="dl-list" id="dlList">
+      <div class="dl-line now" id="dlMain">暂无歌词</div>
+    </div>
+    <span class="dl-resize" id="dlResize" title="拖动自由调整大小（自动增减显示歌词行数/列数）"></span>
+  </div>
+  <div class="ctxmenu glass" id="ctxMenu"></div>
+  <div class="gb-toast glass" id="gbToast"></div>
+  <audio id="plAudio" preload="none"></audio>
+  <script src="attncolor.js"></script>
+  <script src="renderer.js"></script>
+  <script src="widgets.js"></script>
+</body>
+</html>

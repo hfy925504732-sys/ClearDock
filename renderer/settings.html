@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>澄台 ClearDock · 设置</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="win">
+    <header class="top">
+      <div class="titlebar">
+        <div class="brand">
+          <img src="assets/logo.png" alt="">
+          <span>澄台 ClearDock · 设置</span>
+        </div>
+        <button class="close-btn" id="winClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <nav class="tabs" id="tabBar" role="tablist">
+        <button class="tab active" data-tab="appearance" type="button">外观与行为</button>
+        <button class="tab" data-tab="apps" type="button">应用与通知</button>
+        <button class="tab" data-tab="ainas" type="button">AI 与 NAS</button>
+        <button class="tab" data-tab="about" type="button">关于</button>
+      </nav>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+
+  <div class="modal-mask" id="donateMask" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>打赏支持开发者</span>
+        <button class="close-btn" id="donateClose" type="button">×</button>
+      </div>
+      <div class="donate-body">
+        <p class="donate-tip">感谢使用 澄台 ClearDock。如果它让你的 Windows 桌面更顺手，欢迎支持开发者 Yang 持续打磨。</p>
+        <div class="qr-grid">
+          <div class="qr-box">
+            <div class="qr-card wechat">
+              <img class="qr-img" src="assets/donate-wechat.png" alt="微信收款码">
+            </div>
+            <span>微信扫一扫</span>
+          </div>
+          <div class="qr-box">
+            <div class="qr-card alipay">
+              <img class="qr-img" src="assets/donate-alipay.jpg" alt="支付宝收款码">
+            </div>
+            <span>支付宝扫一扫</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="settings.js"></script>
+</body>
+</html>

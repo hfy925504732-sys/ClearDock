@@ -1,0 +1,12 @@
+{
+  "name": "cleardock",
+  "productName": "澄台 ClearDock",
+  "version": "1.0.0",
+  "description": "澄台 ClearDock — 液态玻璃 Windows 桌面美化与效率工具",
+  "main": "main.js",
+  "author": "Yang",
+  "license": "MIT",
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1"
+  }
+}

@@ -1,0 +1,107 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: transparent; overflow: hidden;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+:root {
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.pal {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  --accent: #5b8def;
+  --accent-soft: rgba(91, 141, 239, 0.18);
+  --accent-glow: rgba(91, 141, 239, 0.42);
+  /* GlassBar 0.4: same neutral glass tint + soft shadow as the dock panels (this separate
+     window has no backdrop source, so the tint is dense enough to keep text readable). */
+  /* 0.4.3: gbhelper puts a live DWM acrylic window under the palette — light tint only */
+  background: rgba(30, 33, 40, 0.40);
+  border: 0;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), 0 2px 7px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  opacity: 0;
+  transform: scale(0.96) translateY(10px);
+  transform-origin: 50% 40%;
+  will-change: transform, opacity;
+}
+
+.pal-search {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.65);
+}
+.pal-search input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 19px; color: #fff; caret-color: var(--accent);
+  font-family: inherit;
+}
+.pal-search input::placeholder { color: rgba(255, 255, 255, 0.38); }
+
+.pal-list { flex: 1; overflow-y: auto; padding: 8px; }
+.pal-list::-webkit-scrollbar { width: 8px; }
+.pal-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 8px; }
+
+.row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 12px; border-radius: 12px; cursor: pointer;
+  transition: background .18s var(--ease-apple);
+  animation: rowIn .3s var(--ease-apple) backwards;
+}
+.row:hover, .row.sel { background: var(--accent-soft); }
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.row .ic {
+  width: 34px; height: 34px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: rgba(255, 255, 255, 0.08);
+}
+.row .ic img { width: 26px; height: 26px; object-fit: contain; }
+.row .ic .glyph { font-size: 17px; color: rgba(255, 255, 255, 0.85); }
+.row .tx { min-width: 0; }
+.row .tx .nm {
+  font-size: 14px; color: #fff; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.row .tx .hint {
+  font-size: 11px; color: rgba(255, 255, 255, 0.45);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.row .tag {
+  margin-left: auto; flex: none;
+  font-size: 10px; color: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 2px 7px; border-radius: 20px;
+}
+.empty {
+  padding: 40px 20px; text-align: center;
+  color: rgba(255, 255, 255, 0.4); font-size: 14px;
+}
+
+.pal-foot {
+  display: flex; gap: 18px;
+  padding: 9px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.42); font-size: 11px;
+}
+.pal-foot b { color: rgba(255, 255, 255, 0.7); font-weight: 600; }
+
+/* 0.4.4 safe mode: no native backdrop under the palette → denser (still translucent) tint */
+:root[data-glass="css"] .pal { background: rgba(20,22,28,.84) !important; }
+
+/* 0.4.6: frosted = native acrylic under the window, radius = DWM's 8 px; liquid = no blur, clear + rim */
+/* 0.4.7: with the composition backdrop ("comp") the blur is clipped to ANY radius → frosted keeps
+   the same radius as liquid; the 8 px fallback only applies to the DWM-rounded methods. */
+:root[data-material="frosted"][data-glass="dwm"] .pal { border-radius: 8px; }
+:root[data-material="liquid"] .pal { background: rgba(22, 24, 30, 0.62); box-shadow: 0 8px 20px rgba(0,0,0,.16), inset 0 0 0 1.5px rgba(255,255,255,.22), inset 0 10px 12px -11px rgba(255,255,255,.4); }
+
+/* 0.7.2: the palette's own DWM glass is drawing → no CSS background (outer shadow only) */
+:root[data-material="liquid"][data-dg="1"] .pal { background: transparent !important; box-shadow: 0 10px 26px rgba(0,0,0,.22), 0 2px 7px rgba(0,0,0,.14) !important; }

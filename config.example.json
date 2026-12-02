@@ -1,0 +1,30 @@
+{
+  "ai": {
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKey": "",
+    "model": "gpt-4o-mini"
+  },
+  "nas": {
+    "url": "",
+    "username": "",
+    "password": ""
+  },
+  "sys": {
+    "pos": "bottom",
+    "size": "medium",
+    "gap": 12,
+    "magnify": true,
+    "material": "liquid",
+    "tint": 0.22,
+    "taskbarHide": false,
+    "fsDock": "slide",
+    "winAnim": true,
+    "animation": "genie",
+    "liveNotify": true,
+    "dnd": false,
+    "searchHotkey": "alt-space",
+    "dropNasTarget": "",
+    "nasFolders": [],
+    "commonFiles": []
+  }
+}
