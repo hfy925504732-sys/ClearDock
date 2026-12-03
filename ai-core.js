@@ -132,13 +132,44 @@ async function runTurn(o) {
         msgs.push({ role: 'assistant', content: text }); msgs.push({ role: 'user', content: '[操作结果] ' + ja.name + '：' + r.txt + '\n已执行，不要重复。请用中文回复用户。' });
         continue;
       }
-      // 防漏调自动纠偏：长对话中若模型未调用任何工具却遇到明确操作口令或口头敷衍/拒绝幻觉，强力拉回真实调用工具！
+      // 防漏调自动纠偏：长对话中若模型未调用任何工具却遇到明确操作口令或口头敷衍/拒绝幻觉，
+      // 剥离多余闲聊历史并用 tool_choice:'required' 强制拉回真实工具调用（若中转站不支持 required 自动降级 auto）！
       if (!actions.length && !nudgedTool && text.trim() && (wantsTool || FAKE_REPLY_RE.test(text))) {
         nudgedTool = true;
         log('[ai] nudge missed tool call for:', userMsg.slice(0, 60));
-        msgs.push({ role: 'assistant', content: text });
-        msgs.push({ role: 'user', content: '[系统纠偏] 你刚才没有调用任何工具函数！用户本轮的新指令是「' + userMsg + '」，你完全具备调用工具直接操作电脑的能力（如 play_music / music_control / launch_app / window_control / set_volume / set_brightness / open_folder / search_files / web_search 等）。请立刻通过 tool_calls 调用对应工具真实执行，不要只回复文字，也不要谎称无法操作！' });
-        continue;
+        const freshMsgs = [
+          { role: 'system', content: o.systemPrompt(false) },
+          { role: 'user', content: userMsg },
+          { role: 'user', content: '[系统指令] 必须通过 tool_calls 调用对应工具来真实执行上面这条指令，禁止直接回复文字或假装已完成。' },
+        ];
+        let retryData = null;
+        try {
+          retryData = await o.post({ model: o.model, messages: freshMsgs, temperature: 0.2, tools: o.tools, tool_choice: 'required' });
+          if (retryData && retryData.error) {
+            retryData = await o.post({ model: o.model, messages: freshMsgs, temperature: 0.2, tools: o.tools, tool_choice: 'auto' });
+          }
+        } catch (_) { retryData = null; }
+        const rMsg = retryData && retryData.choices && retryData.choices[0] && retryData.choices[0].message;
+        const rCalls = ((rMsg && rMsg.tool_calls) || []).filter((tc) => tc && tc.function && tc.function.name);
+        if (rCalls.length) {
+          msgs.length = 0;
+          msgs.push(...freshMsgs, { role: 'assistant', content: rMsg.content || '', tool_calls: rMsg.tool_calls });
+          let fresh = 0;
+          for (const tc of rCalls) {
+            const r = await run(tc.function.name, parseArgs(tc.function.arguments));
+            if (!r.dup) fresh++;
+            msgs.push({ role: 'tool', tool_call_id: tc.id, name: tc.function.name, content: r.txt });
+          }
+          if (turn.cancelled) return cancelled();
+          if (confirm) return out(await summarize());
+          if (fresh) continue;
+        }
+        const rJa = rMsg && parseJsonAction(String(rMsg.content || ''), names);
+        if (rJa) {
+          const r = await run(rJa.name, rJa.args);
+          if (confirm || r.dup) return out(await summarize());
+          return out(await summarize());
+        }
       }
       if (text.trim()) return out(text.trim());
       log('[ai] empty reply finish=' + (ch.finish_reason || '?'));

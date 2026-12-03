@@ -1829,7 +1829,7 @@
     if(aiBusy||!text)return;
     if(!aiMode)openAiChat('',false);
     aiChat.push({role:'user',text});aiBusy=true;const seq=++aiChatSeq;renderAiChat();
-    const turns=aiChat.filter(m=>!m.err&&m.text).slice(-10).map(m=>({role:m.role==='user'?'user':'assistant',content:m.role==='user'?m.text:(m.text+(m.actions&&m.actions.length?'\n[历史工具记录：'+m.actions.map(a=>AI_TOOL_LABEL[a.name]||a.name).join('、')+']':''))}));
+    const turns=aiChat.filter(m=>!m.err&&m.text).slice(-10).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text}));
     aiTurnFiles=null;
     let res;try{res=await g.aiAskTools?.(turns);}catch(e){res={ok:false,error:e.message};}
     if(seq!==aiChatSeq)return;

@@ -12,14 +12,14 @@ Write-Host "[deploy] 1/4 Building 5-in-1 cleardock-helper.exe..."
 & (Join-Path $PSScriptRoot "build-helper.ps1")
 
 Write-Host "[deploy] 2/4 Checking JS syntax..."
-foreach ($f in @("main.js","preload.js","depth-engine.js","depth-worker.js","live-sources.js","app-catalog.js","renderer\renderer.js","renderer\settings.js","renderer\widgets.js","renderer\widget-studio.js")) {
+foreach ($f in @("main.js","preload.js","ai-core.js","depth-engine.js","depth-worker.js","live-sources.js","app-catalog.js","renderer\renderer.js","renderer\settings.js","renderer\widgets.js","renderer\widget-studio.js")) {
     node --check (Join-Path $Root $f)
     if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $f" }
 }
 
 if (Test-Path $PayloadApp) {
     Write-Host "[deploy] 3/4 Syncing payload to $PayloadApp..."
-    foreach ($f in @("main.js","preload.js","depth-engine.js","depth-worker.js","live-sources.js","app-catalog.js","package.json","cleardock-helper.exe","cleardock-helper.exe.config")) {
+    foreach ($f in @("main.js","preload.js","ai-core.js","depth-engine.js","depth-worker.js","live-sources.js","app-catalog.js","package.json","cleardock-helper.exe","cleardock-helper.exe.config")) {
         $src = Join-Path $Root $f
         if (Test-Path $src) { Copy-Item $src (Join-Path $PayloadApp $f) -Force }
     }

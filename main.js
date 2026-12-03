@@ -869,12 +869,43 @@ function musicSearchTerms(q) {
   const raw = String(q || '').trim().toLowerCase();
   if (!raw) return [];
   const cleaned = raw
-    .replace(/[，。！？、；：()（）\[\]{}<>“”"'‘’]/g, ' ')
+    .replace(/[，。！？、；：()（）\[\]{}<>《》“”"'‘’\-_]/g, ' ')
     .replace(/\b(play|listen|find|search|song|music|track|audio|please|nas)\b/gi, ' ')
-    .replace(/播放|听歌|听一下|听|寻找|搜索|歌曲|音乐|单曲|一首|帮我|想听|来点|给我|本地|本机|网络库/gi, ' ')
+    .replace(/播放|听歌|听一下|听|寻找|搜索|歌曲|音乐|单曲|一首|帮我|想听|来点|给我|本地|本机|网络库|的/gi, ' ')
     .replace(/\s+/g, ' ').trim();
-  const terms = cleaned.split(/\s+/).filter((x) => x.length >= 2);
+  const terms = cleaned.split(/\s+/).filter((x) => x.length >= 1);
   return [...new Set([cleaned, ...terms].filter(Boolean))].slice(0, 6);
+}
+function scoreSongMatch(song, q) {
+  const raw = String(q || '').trim().toLowerCase();
+  const cleaned = raw
+    .replace(/[，。！？、；：()（）\[\]{}<>《》“”"'‘’\-_]/g, ' ')
+    .replace(/\b(play|listen|find|search|song|music|track|audio|please|nas)\b/gi, ' ')
+    .replace(/播放|听歌|听一下|听|寻找|搜索|歌曲|音乐|单曲|一首|帮我|想听|来点|给我|本地|本机|网络库|的/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const tokens = cleaned.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return 0;
+  const title = String(song.title || song.name || '').trim().toLowerCase();
+  const artist = String(song.artist || '').trim().toLowerCase();
+  const album = String(song.album || '').trim().toLowerCase();
+  const file = String(song.path ? path.basename(song.path) : '').toLowerCase();
+  const hay = title + ' ' + artist + ' ' + album + ' ' + file;
+  let score = 0;
+  let matched = 0;
+  if (title && title === cleaned) score += 800;
+  for (const t of tokens) {
+    let hit = false;
+    if (title === t) { score += 600; hit = true; }
+    else if (title.includes(t)) { score += 160; hit = true; }
+    if (artist === t) { score += 70; hit = true; }
+    else if (artist.includes(t)) { score += 40; hit = true; }
+    if (album.includes(t)) { score += 15; hit = true; }
+    if (file.includes(t)) { score += 12; hit = true; }
+    if (hit) matched++;
+  }
+  if (tokens.length > 1 && matched === tokens.length) score += 350;
+  else if (tokens.length > 1 && matched > 0) score += matched * 20;
+  return score;
 }
 async function searchLocalSongs(q, limit = 12) {
   const terms = musicSearchTerms(q);
@@ -935,6 +966,7 @@ async function searchAllSongs(q, limit = 16) {
     const k = ((ls.title || '') + '|' + (ls.artist || '')).toLowerCase();
     if (!seen.has(k)) { seen.add(k); merged.push(ls); }
   }
+  merged.sort((a, b) => scoreSongMatch(b, q) - scoreSongMatch(a, q));
   return merged.slice(0, limit);
 }
 
@@ -6072,10 +6104,11 @@ function searchNasFiles(q, limit = 12) {
   for (const [p, f] of Object.entries(nasIndex.files)) {
     const hay = ((f.title || '') + ' ' + (f.artist || '') + ' ' + (f.album || '') + ' ' + path.basename(p)).toLowerCase();
     if (terms.length && !terms.some((t) => hay.includes(t))) continue;
-    out.push({ id: 'local:' + p, title: f.title, artist: f.artist, album: f.album, dur: f.dur || 0, path: p, isLocal: true, nasFile: true });
-    if (out.length >= limit) break;
+    const item = { id: 'local:' + p, title: f.title, artist: f.artist, album: f.album, dur: f.dur || 0, path: p, isLocal: true, nasFile: true };
+    out.push({ item, score: scoreSongMatch(item, q) });
   }
-  return out;
+  out.sort((a, b) => b.score - a.score);
+  return out.slice(0, limit).map((x) => x.item);
 }
 // 0.4.9: 歌曲列表 — the whole library for the player's list panel: NAS music folders + local music
 // (the user's Music folder and the disk index, minus system / game / app-data audio).
