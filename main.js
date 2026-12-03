@@ -2388,6 +2388,8 @@ ipcMain.handle('sys:depth-mask', async (_e, rect) => {
         const mad = gridMad(frameRes.grid, lastDepthGrid);
         const changed = !cur || (frameRes.sig && frameRes.sig !== lastDepthSig) || mad >= 11 || (cur.source === 'screen' && Date.now() - cur.ts > 3000);
         if (changed) {
+          // 壁纸已变化：立即清空旧壁纸深度缓存，防止推理期间或异常时把上一张旧壁纸的遮罩错位切到新壁纸上！
+          depthEngine.clearCache();
           const rgbBuf = Buffer.from(frameRes.rgb, 'base64');
           const sigUse = (frameRes.sig || 'wp') + '#' + Date.now();
           const f = await depthEngine.updateWallpaperDepth(rgbBuf, frameRes.w || depthEngine.MODEL_W, frameRes.h || depthEngine.MODEL_H, sigUse, depthDebugPngPath(), frameRes.source || '');

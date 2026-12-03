@@ -23,16 +23,15 @@ function clearIdleTimer() {
   }
 }
 
-async function shutdownNow() {
+let shuttingDown = false;
+
+function shutdownNow() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   clearIdleTimer();
-  const list = Array.from(sessions.values());
   sessions.clear();
   sessionPromises.clear();
-  for (const s of list) {
-    if (s && typeof s.release === 'function') {
-      try { await s.release(); } catch (_) {}
-    }
-  }
+  // 直接退出进程由 OS 瞬间 100% 回收全部 ONNX 内存，避免 Windows 下 session.release() 析构线程池偶发死锁卡死
   process.exit(0);
 }
 

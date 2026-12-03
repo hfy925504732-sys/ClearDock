@@ -111,6 +111,8 @@ async function runWorkerInference(srcRgb, sw, sh, modelPath, salientModelPath = 
   const msg = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       workerPending.delete(id);
+      // 一旦超时立刻强杀僵死子进程，确保后续重试必然拉起全新健康 worker，绝不无限超时
+      disposeWorker();
       reject(new Error('worker_timeout'));
     }, 20000);
     workerPending.set(id, { resolve, reject, timer });
