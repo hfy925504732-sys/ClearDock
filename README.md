@@ -21,7 +21,7 @@
   - **硬件监控 / 快捷控制 / 待办清单 / 桌面便签**：支持 `8px` 统一最小间距磁吸对齐与辅助线。
 - **单进程五合一原生助手 (`cleardock-helper.exe`)**：C# 原生编写，整合窗口枚举与缩略图、系统音量/麦克风/Wi-Fi/蓝牙控制、SMTC 媒体会话同步、全局剪贴板监听与三格式图片写入、系统通知/任务栏接管，极低内存与 CPU 占用。
 
-> 详细功能清单请查阅 [FEATURES.md](./FEATURES.md)。
+> 详细功能清单请查阅 [FEATURES.md](./FEATURES.md)，图文安装与使用指南请查阅 [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)。
 
 ![澄台 ClearDock 全景功能架构图](./docs/architecture-mindmap.png)
 
@@ -50,6 +50,25 @@ ClearDock/
 ├── scripts/                  # 构建脚本（build-helper.ps1 / deploy.ps1）
 └── installer/setup.nsi       # NSIS 安装包构建脚本（UTF-8 with BOM）
 ```
+
+---
+
+## 快速开始（3 种一键部署方式）
+
+### 方式 1：让任意 AI 助手帮你一键部署（Antigravity / Claude Code / Cursor / Codex 等）
+只需把下面这句话直接发给你的 AI 助手，AI 会自动读取本仓库的 [`AGENTS.md`](./AGENTS.md) 完成环境检查、安装、编译与启动：
+
+> **请帮我把 GitHub 仓库 `https://github.com/hfy925504732-sys/ClearDock` 一键部署并运行到我的 Windows 电脑上，按照仓库根目录的 `AGENTS.md` 和 `scripts/install.ps1` 自动完成。**
+
+### 方式 2：PowerShell 一行命令全自动安装
+打开 Windows PowerShell，粘贴回车即可自动下载最新安装包（或自动从源码编译部署并创建桌面快捷方式）：
+
+```powershell
+irm https://raw.githubusercontent.com/hfy925504732-sys/ClearDock/main/scripts/install.ps1 | iex
+```
+
+### 方式 3：直接下载图形化安装包
+前往 [Releases 最新版本](https://github.com/hfy925504732-sys/ClearDock/releases/latest) 下载 `ClearDock-Setup-1.0.0-x64.exe`，双击安装即可开箱即用。
 
 ---
 
