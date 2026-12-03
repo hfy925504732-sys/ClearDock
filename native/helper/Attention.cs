@@ -179,12 +179,63 @@ internal static class Attention
 		}
 	}
 
+	[DllImport("user32.dll")]
+	private static extern short GetAsyncKeyState(int vKey);
+
+	private static bool IsTransientHelperPopup(IntPtr h)
+	{
+		try
+		{
+			// 鼠标左键正按住（如正在拖动文件），忽略此刻弹出的拖拽秒传/悬浮提示条
+			if ((GetAsyncKeyState(0x01) & 0x8000) != 0)
+			{
+				return true;
+			}
+			long ex = N.ExStyle(h);
+			// WS_EX_TOOLWINDOW (0x80) 或 WS_EX_NOACTIVATE (0x08000000) 属于悬浮工具浮窗，不是聊天消息窗口
+			if ((ex & 0x80L) != 0L || (ex & 0x08000000L) != 0L)
+			{
+				return true;
+			}
+			string title = N.Text(h) ?? "";
+			if (title.IndexOf("拖到这", StringComparison.Ordinal) >= 0
+				|| title.IndexOf("秒传", StringComparison.Ordinal) >= 0
+				|| title.IndexOf("快速传输", StringComparison.Ordinal) >= 0
+				|| title.IndexOf("拖拽", StringComparison.Ordinal) >= 0)
+			{
+				return true;
+			}
+			if (N.IsWindowVisible(h))
+			{
+				N.RECT rc;
+				if (N.GetWindowRect(h, out rc))
+				{
+					int w = rc.R - rc.L;
+					int hh = rc.B - rc.T;
+					// 极小悬浮条（如右下角拖拽秒传气泡）直接过滤
+					if ((w > 0 && w < 220) || (hh > 0 && hh < 90))
+					{
+						return true;
+					}
+				}
+			}
+		}
+		catch
+		{
+		}
+		return false;
+	}
+
 	private static void Report(string kind, IntPtr h)
 	{
 		try
 		{
 			if (N.IsWindow(h))
 			{
+				if (kind == "flash" && IsTransientHelperPopup(h))
+				{
+					return;
+				}
 				string text = Apps.ExeOfWindow(h);
 				if (!string.IsNullOrEmpty(text))
 				{

@@ -38,8 +38,13 @@ internal static class SmtcWatch
 
 	static void Run()
 	{
-		try { mgr = LiveWatch.Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync(), 5000); }
-		catch { return; }
+		for (int attempt = 0; attempt < 5 && mgr == null; attempt++)
+		{
+			try { mgr = LiveWatch.Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync(), 5000); }
+			catch { mgr = null; }
+			if (mgr == null) Thread.Sleep(2000);
+		}
+		if (mgr == null) return;
 		while (true)
 		{
 			Poll();

@@ -841,31 +841,34 @@ internal static class NativeOps
 						if (IsDesktopWallpaperPoint(sx, sy, desktopHwnd)) bareCnt++;
 					}
 				}
-				// 检查指定时钟文字区域是否 100% 裸露无任何前景应用窗口遮挡
+				// 加密检查指定时钟文字区域（含左右边缘 0.02~0.98）是否 100% 裸露，防止应用窗口压住时钟一角被截进壁纸底图
 				bool focusClear = true;
 				if (focusRw > 0.01 && focusRh > 0.01)
 				{
-					for (int fy = 0; fy < 3 && focusClear; fy++)
+					double[] fxArr = new double[] { 0.02, 0.25, 0.50, 0.75, 0.98 };
+					double[] fyArr = new double[] { 0.05, 0.50, 0.95 };
+					for (int fy = 0; fy < fyArr.Length && focusClear; fy++)
 					{
-						int sy = Math.Max(1, Math.Min(sh - 2, (int)Math.Round(sh * (focusRy + focusRh * (0.15 + fy * 0.35)))));
-						for (int fx = 0; fx < 3 && focusClear; fx++)
+						int sy = Math.Max(1, Math.Min(sh - 2, (int)Math.Round(sh * (focusRy + focusRh * fyArr[fy]))));
+						for (int fx = 0; fx < fxArr.Length && focusClear; fx++)
 						{
-							int sx = Math.Max(1, Math.Min(sw - 2, (int)Math.Round(sw * (focusRx + focusRw * (0.15 + fx * 0.35)))));
+							int sx = Math.Max(1, Math.Min(sw - 2, (int)Math.Round(sw * (focusRx + focusRw * fxArr[fx]))));
 							if (!IsDesktopWallpaperPoint(sx, sy, desktopHwnd)) focusClear = false;
 						}
 					}
 				}
-				// 获取 AI 深度帧时，要么桌面过半裸露（>=14/24），要么指定时钟区 100% 裸露且至少 12/24 裸露点，避免小组件/录屏条挡住导致永不刷新
+				// 获取 AI 深度帧时，在 screen 截屏回退模式下必须桌面几乎完全干净（>=22/24 裸露，仅容许底部 Dock 占 1~2 点）
+				// 严禁在桌面上开着半屏/侧边应用窗口时截屏覆盖深度缓存，彻底杜绝把前景窗口当成壁纸物体削掉时钟！
 				if (string.IsNullOrEmpty(wpSig) && weRunning)
 				{
 					long weTicks = GetWallpaperEngineConfigTicks();
 					if (weTicks > 0) wpSig = "we:" + weTicks;
 				}
-				if (needRgb && (!focusClear || bareCnt < (focusRw > 0.01 ? 12 : 14)))
+				if (needRgb && (!focusClear || bareCnt < 22))
 				{
 					return new Dictionary<string, object> { { "ok", false }, { "covered", true }, { "bare", bareCnt }, { "focusClear", focusClear }, { "sig", wpSig } };
 				}
-				if (!needRgb && bareCnt < 8)
+				if (!needRgb && bareCnt < 12)
 				{
 					return new Dictionary<string, object> { { "ok", false }, { "covered", true }, { "bare", bareCnt }, { "sig", wpSig } };
 				}

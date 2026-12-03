@@ -2785,7 +2785,8 @@ async function applyTaskbar(hide) {
   console.log('[taskbar] ' + (hide ? 'hide' : 'show') + ' applied:', JSON.stringify(r));
   config.taskbarHiddenCrash = !!hide;
   saveConfig();
-  setTimeout(sendGeom, 400); setTimeout(sendGeom, 1500);
+  setTimeout(() => { sendGeom(); fitDesktopWindow(); }, 400);
+  setTimeout(() => { sendGeom(); fitDesktopWindow(); }, 1500);
   if (hide) verifyTaskbarSoon();
 }
 // 0.6.1 (t559u): after a reboot / a fresh install the taskbar stayed visible. Cause: the start-up order
@@ -3744,6 +3745,7 @@ function fitDesktopWindow() {
   const db = screen.getPrimaryDisplay().bounds;
   try {
     desktopWin.setResizable(true);
+    desktopWin.setMaximumSize(db.width + 64, db.height + 64);
     desktopWin.setBounds({ x: db.x, y: db.y + 1, width: db.width, height: Math.max(100, db.height - 1) });
     desktopWin.setResizable(false);
   } catch (_) {}
@@ -3757,6 +3759,7 @@ function createDesktopWindow() {
   const x = db.x, y = db.y + 1, width = db.width, height = Math.max(100, db.height - 1);
   desktopWin = new BrowserWindow({
     x, y, width, height,
+    enableLargerThanScreen: true,
     frame: false,
     transparent: true,
     resizable: false,
@@ -3789,7 +3792,7 @@ function createDesktopWindow() {
     if (desktopLayerMode !== 'top') {
       desktopWin.showInactive();
       pinDesktopLayer(false);
-      setTimeout(() => pinDesktopLayer(true), 400);
+      setTimeout(() => { fitDesktopWindow(); pinDesktopLayer(true); }, 450);
     }
   });
   desktopWin.on('focus', () => {

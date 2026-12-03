@@ -2242,7 +2242,7 @@
     updatePlayIcons();
     lyricKey='';lyricLines=[];lyricIdx=-2;syncDeskLyric(null,null);
   }
-   let lastSmtcThumb='';
+   let lastSmtcThumb='', lastSmtcKey='', lastSmtcPlaying=false;
    function renderSmtcPill(){
     if(!smtc.session){ clearExternalMusic(); return; }
     if(currentSong) return;
@@ -2251,7 +2251,16 @@
     if (smtc.status && dmSub) dmSub.title=smtc.status;
     if(smtc.thumb){ if(smtc.thumb!==lastSmtcThumb){lastSmtcThumb=smtc.thumb;dmArt.src=smtc.thumb;const pa=$('ppArt');if(pa)pa.src=smtc.thumb;sampleAlbumColors(smtc.thumb,'smtc');} }
     else { const k='disc:'+discKeyOf(discSong()); if(lastSmtcThumb!==k){lastSmtcThumb=k;showDisc(discSong(),'smtc: no thumbnail');} }
+    const typing=dockSearch.classList.contains('active')||aiMode;
+    const smtcKey=(smtc.source||'')+'|'+(smtc.title||'')+'|'+(smtc.artist||'');
+    const becamePlaying=!!smtc.playing&&(!lastSmtcPlaying||smtcKey!==lastSmtcKey);
+    lastSmtcKey=smtcKey; lastSmtcPlaying=!!smtc.playing;
+    if(!typing && becamePlaying){
+      searchOverride=false;
+      capsuleSelected='media-smtc';
+    }
     setMusicMode(true); updatePlayIcons(); onMediaChanged();
+    if(typeof capsuleRender==='function') capsuleRender();
   }
   // 0.4.9: the queue is only replaced when a song is picked from search results or the song list.
   // Before, every call (also next/prev) rebuilt it from the *current* search results — once the
@@ -2350,8 +2359,17 @@
   audio.addEventListener('playing',()=>{trackErrors=0;});
   audio.addEventListener('timeupdate',()=>updateProgress());
   // Third-party players: mirror the OS media session into the pill when no local track plays.
-  g.smtcState?.().then(s=>{smtc=s||{session:false};renderSmtcPill();armPauseTimer();}).catch(()=>{});
-   g.onSmtc?.(s=>{smtc=s||{session:false};if(!currentSong)renderSmtcPill();else updatePlayIcons();armPauseTimer();updateRhythmMeter();});
+  g.smtcState?.().then(s=>{smtc=s||{session:false};if(smtc.session&&smtc.playing&&(!currentSong||audio.paused)){currentSong=null;try{audio.pause();audio.removeAttribute('src');}catch(_){}}renderSmtcPill();armPauseTimer();}).catch(()=>{});
+   g.onSmtc?.(s=>{
+     smtc=s||{session:false};
+     // 若内置音乐已暂停而外部播放器/网页视频开始播放，自动让出接管权给外部 SMTC
+     if(smtc.session&&smtc.playing&&currentSong&&audio.paused){
+       currentSong=null;
+       try{audio.pause();audio.removeAttribute('src');audio.load();}catch(_){}
+     }
+     if(!currentSong)renderSmtcPill();else updatePlayIcons();
+     armPauseTimer();updateRhythmMeter();
+   });
 
   // Pause-timeout: after the music is paused for a configurable delay, exit play mode
   // and rotate the dock back to the search bar (设置 → 播放模式 → 暂停后自动退出).
