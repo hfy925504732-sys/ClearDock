@@ -141,6 +141,10 @@
     c1.appendChild(makeRow('胶囊接管系统通知', makeSwitch(s.liveNotify !== false, (v) => setSys({ liveNotify: v }))));
     c1.appendChild(makeRow('勿扰模式', makeSwitch(!!s.dnd, (v) => setSys({ dnd: v }))));
     c1.appendChild(makeRow('Windows 通知权限', makeBtn('打开系统设置', '', () => g.liveOpenSettings?.('notify'))));
+    c1.appendChild(makeRow('隐藏灵动胶囊', makeSwitch(s.capsuleHidden === true, (v) => { setSys({ capsuleHidden: v }); showToast(v ? '灵动胶囊已隐藏（按快捷键仍可唤出搜索）' : '灵动胶囊已恢复显示'); })));
+    if (!String(s.position || 'bottom-center').startsWith('top-')) {
+      c1.appendChild(makeRow('灵动胶囊位置', makeSeg([['bottom', '屏幕下方'], ['top', '屏幕上方']], s.capsulePos === 'top' ? 'top' : 'bottom', (v) => { setSys({ capsulePos: v }); showToast(v === 'top' ? '灵动胶囊已移至屏幕上方' : '灵动胶囊已移至屏幕下方'); })));
+    }
     const curHk = String(s.searchHotkey || 'alt-space');
     const isCustomHk = curHk.startsWith('custom:');
     const hkSeg = makeSeg([['alt-space', 'Alt+空格'], ['ctrl-space', 'Ctrl+空格'], ['ctrl2', '双击 Ctrl'], ['custom', '自定义']], isCustomHk ? 'custom' : curHk, (v) => {

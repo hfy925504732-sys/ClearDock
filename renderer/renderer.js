@@ -631,7 +631,7 @@
   function noticeTime(t){const d=new Date(Number(t)||Date.now());return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
   function noticeIcon(item){const box=noticeCard.querySelector('.nc-icon');box.replaceChildren();if(item.iconUrl){const im=new Image();im.src=item.iconUrl;im.alt='';im.onerror=()=>{box.textContent=(item.app||'?').slice(0,1);};box.appendChild(im);}else box.textContent=(item.app||'通').slice(0,1);}
   function noticeRender(chosen,wheelDir=0){
-    const show=!!(chosen&&chosen.kind==='notification'&&chosen.rich&&sysConfig.presentationPrivacy!==true);
+    const show=!!(chosen&&chosen.kind==='notification'&&chosen.rich&&sysConfig.presentationPrivacy!==true&&sysConfig.capsuleHidden!==true);
     if(!show){if(noticeCard.classList.contains('open')){noticeCard.classList.remove('open');noticeShownKey='';}return;}
     if(noticeShownKey!==chosen.key){
       const switched=!!noticeShownKey;
@@ -892,6 +892,27 @@
     const p = String((sysConfig && sysConfig.position) || dock.dataset.pos || '');
     return p.indexOf('top') === 0;
   }
+  function capsuleIsTop() {
+    return !dockIsTop() && !!(sysConfig && sysConfig.capsulePos === 'top');
+  }
+  function syncCapsuleMount() {
+    const floatTop = capsuleIsTop();
+    if (floatTop) {
+      if (dockStack.parentElement !== document.body) document.body.appendChild(dockStack);
+      dockStack.classList.add('capsule-float-top');
+      if (typeof noticeCard !== 'undefined' && noticeCard) {
+        if (noticeCard.parentElement !== document.body) document.body.appendChild(noticeCard);
+        noticeCard.classList.add('notice-top');
+      }
+    } else {
+      if (dockStack.parentElement !== dock) dock.insertBefore(dockStack, dockBar);
+      dockStack.classList.remove('capsule-float-top');
+      if (typeof noticeCard !== 'undefined' && noticeCard) {
+        if (noticeCard.parentElement !== dock) dock.appendChild(noticeCard);
+        noticeCard.classList.remove('notice-top');
+      }
+    }
+  }
   // Anchor a panel beside the dock and keep it on-screen, adapting to top vs bottom dock.
   // Clamp maxHeight so a tall panel (settings 600px) fits between the dock and the screen
   // edge on both orientations — a top dock on a short screen would otherwise push it off.
@@ -916,18 +937,30 @@
     // locked to the Dock when search/music mode changes.
     const barRect = dockBar.getBoundingClientRect();
     const centerX = barRect.left + barRect.width / 2;
-    // The top-dock layout is column-reversed, so stackR is the search/music bar below the Dock.
-    placePanel(grid, 960, 14, centerX, stackR);
-    placePanel($('folderPanel'), 960, 14, centerX, stackR);
-    placePanel($('settingsPanel'), 820, 14, centerX, stackR);
-    placePanel($('playerPanel'), 960, 14, centerX, stackR);
+    const floatTop = capsuleIsTop();
+    // 当胶囊在屏幕上方而 Dock 在下方时，开始菜单/文件夹/设置仍贴紧底部 Dock 向上展开，音乐与搜索面板从顶部胶囊向下展开
+    const dockAnchor = floatTop ? barRect : stackR;
+    placePanel(grid, 960, 14, centerX, dockAnchor);
+    placePanel($('folderPanel'), 960, 14, centerX, dockAnchor);
+    placePanel($('settingsPanel'), 820, 14, centerX, dockAnchor);
+    const pp = $('playerPanel');
+    if (floatTop && pp) {
+      const w = Math.min(960, window.innerWidth - 24);
+      const c = stackR.width ? stackR.left + stackR.width / 2 : window.innerWidth / 2;
+      pp.style.left = Math.round(Math.max(12, Math.min(window.innerWidth - w - 12, c - w / 2))) + 'px';
+      pp.style.top = Math.round(stackR.bottom + 10) + 'px';
+      pp.style.bottom = 'auto';
+      pp.style.maxHeight = Math.max(140, window.innerHeight - stackR.bottom - 24) + 'px';
+    } else {
+      placePanel(pp, 960, 14, centerX, stackR);
+    }
     const sr = $('searchResults');
     // 0.5.5: centre the results on the search bar using the popup's real width. It used to assume a
     // 760px popup (left = centre - 380) while the CSS width is 520px, so it sat 120px left of centre.
     const srW = sr.offsetWidth || Math.min(520, window.innerWidth * 0.94);
     const srC = stackR.width ? stackR.left + stackR.width / 2 : centerX;
     sr.style.left = Math.round(Math.max(12, Math.min(window.innerWidth - srW - 12, srC - srW / 2))) + 'px';
-    if (dockIsTop()) { sr.style.top = (stackR.bottom + 8) + 'px'; sr.style.bottom = 'auto'; }
+    if (dockIsTop() || floatTop) { sr.style.top = (stackR.bottom + 8) + 'px'; sr.style.bottom = 'auto'; }
     else { sr.style.bottom = Math.max(130, window.innerHeight - stackR.top + 8) + 'px'; sr.style.top = 'auto'; }
   }
 
@@ -1860,13 +1893,15 @@
   function focusSearch(){
     searchFocusAt = Date.now();
     closePanel();
+    if(typeof expandDockNow==='function') expandDockNow();
     searchOverride = true;
     capsuleSelected = 'search-bar';
     dockSearch.classList.add('active');
     setMusicMode(false);
+    updateStack();
     if(typeof setMousePass==='function') setMousePass(false); else g.setMouseIgnore?.(false);
+    requestAnimationFrame(() => { positionPanels(); if (dockSearch.classList.contains('active')) searchInput.focus(); });
     searchInput.focus();
-    requestAnimationFrame(() => { if (dockSearch.classList.contains('active')) searchInput.focus(); });
   }
   $('searchBtn')?.addEventListener('click',()=>{if(dockSearch.classList.contains('active'))closeSearch();else focusSearch();});
   window.addEventListener('blur',()=>{if(Date.now()-searchFocusAt<320)return;if(dockSearch.classList.contains('active')&&!searchInput.value.trim()&&!aiMode)closeSearch();});
@@ -2104,7 +2139,7 @@
     const d=volDevices.find(x=>x.def)||volDevices.find(x=>x.id===volState.deviceId);
     $('vpDev').textContent='输出设备：'+(d?d.name:(volDevices.length?'—':'未检测到'));
   }
-  function placeVolPop(anchor){const r=anchor.getBoundingClientRect();const pop=$('volPop');const pw=pop.offsetWidth||270;pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,r.left+r.width/2-pw/2))+'px';if(dockIsTop()){pop.style.top=(r.bottom+12)+'px';pop.style.bottom='auto';}else{pop.style.top='auto';pop.style.bottom=(innerHeight-r.top+12)+'px';}}
+  function placeVolPop(anchor){const r=anchor.getBoundingClientRect();const pop=$('volPop');const pw=pop.offsetWidth||270;pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,r.left+r.width/2-pw/2))+'px';const below=dockIsTop()||(capsuleIsTop()&&!!(anchor&&anchor.closest&&anchor.closest('#dockStack')))||(r.top<140);if(below){pop.style.top=(r.bottom+12)+'px';pop.style.bottom='auto';}else{pop.style.top='auto';pop.style.bottom=(innerHeight-r.top+12)+'px';}}
   function toggleVolPop(anchor){
     const pop=$('volPop');
     if(pop.classList.contains('open')){pop.classList.remove('open');return;}
@@ -2199,12 +2234,17 @@
   { const pa=document.getElementById('ppArt'); if(pa){pa.addEventListener('error',artFailed);if(!pa.getAttribute('src'))pa.src=ART_BLANK;} }
    function smtcActive(){return smtc.session && !audio.src;} // a local NAS track (audio.src set) wins over SMTC
   function hasSong(){return !!currentSong || smtc.session;}
-  function setMusicMode(on){dock.classList.toggle('music-mode',on&&!searchOverride);updateStack();}
+  function setMusicMode(on){const m=!!(on&&!searchOverride);dock.classList.toggle('music-mode',m);dockStack.classList.toggle('music-mode',m);updateStack();}
   // 0.4.3: the search/music pill stack is hidden until invoked (Ctrl+Alt+K, 搜索 button) or
   // while music plays; it leaves again on Esc or when GlassBar loses focus.
   // 0.4.6: the original always-visible search bar is back (user asked for it); "按需" keeps the
   // 0.4.3 behaviour as an option (设置 → 工作栏 → 搜索栏).
-  function updateStack(){const open=sysConfig.searchBar!=='ondemand'||dockSearch.classList.contains('active')||dockSearch.classList.contains('live-mode')||dock.classList.contains('music-mode');if(open!==dockStack.classList.contains('stack-open')){dockStack.classList.toggle('stack-open',open);glassForce=true;}}
+  function updateStack(){
+    const hidden=sysConfig.capsuleHidden===true;
+    const searchOpen=dockSearch.classList.contains('active')||aiMode;
+    const open=hidden?searchOpen:(sysConfig.searchBar!=='ondemand'||searchOpen||dockSearch.classList.contains('live-mode')||dock.classList.contains('music-mode'));
+    if(open!==dockStack.classList.contains('stack-open')){dockStack.classList.toggle('stack-open',open);glassForce=true;}
+  }
   function updatePlayIcons(){const p=smtcActive()?(smtc.playing?'⏸':'▶'):(audio.paused?'▶':'⏸');if(dmPlay)dmPlay.textContent=p;const pp=$('ppPlay');if(pp)pp.textContent=p;}
   function songSub(s){const parts=[s.isLocal?'本机音乐':null,s.artist,s.album].filter(Boolean);return parts.join(' · ')||'正在播放';}
   // Mirror a third-party player (Spotify, media apps, browsers) into the pill when no local
@@ -3208,8 +3248,9 @@
      sysConfig=s||{};if(s&&Array.isArray(s.dockHide))hiddenProcs=new Set(s.dockHide);{const sb=$('searchBtn');if(sb){const hide=sysConfig.searchBar!=='ondemand';if(sb.hidden!==hide){sb.hidden=hide;glassForce=true;try{scheduleMeasure();}catch(_){}}}}dock.dataset.pos=sysConfig.position||'bottom-center';dock.dataset.size=sysConfig.size||'md';dock.dataset.animation=sysConfig.animation||'genie';const mat=sysConfig.material==='frosted'?'frosted':'liquid';dock.dataset.material=mat;document.documentElement.dataset.material=mat;const rs=document.documentElement.style;rs.setProperty('--tint',String(sysConfig.tint!=null?sysConfig.tint:0.22));rs.setProperty('--lg-deep',String(sysConfig.liquidDeep!=null?Math.max(0,Math.min(0.3,Number(sysConfig.liquidDeep)||0)):0.10));rs.setProperty('--frost-blur',(Number(sysConfig.blur)||26)+'px');rhythmMode=['soft','punchy','off'].includes(sysConfig.rhythm)?sysConfig.rhythm:'soft';dock.dataset.rhythm=rhythmMode;updateRhythmMeter();if(sysConfig.dockGap!=null)dock.style.setProperty('--dock-gap',Number(sysConfig.dockGap)+'px');
     $('trayDate').style.display=s.showDate===false?'none':'';
     // 小组件的独立显示/隐藏完全交由 widgets.js 管理，不再由旧版 widgetHidden 覆盖
-    try{updateStack();}catch(_){}
-    requestAnimationFrame(positionPanels);dock.classList.add('ready');
+    try{syncCapsuleMount();updateStack();capsuleRender();}catch(_){}
+    glassForce=true;
+    requestAnimationFrame(()=>{positionPanels();try{scheduleMeasure();}catch(_){}});dock.classList.add('ready');
   }
   // 0.4.3: first run asks — the taskbar is never hidden automatically.
   function maybeTaskbarPrompt(){

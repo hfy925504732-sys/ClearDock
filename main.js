@@ -4274,8 +4274,10 @@ function fitDockWindow() {
   if (!win || win.isDestroyed()) return;
   const db = screen.getPrimaryDisplay().bounds;
   const pos = (config.sys && config.sys.pos) || 'bottom';
+  const dockPosStr = String((config.sys && config.sys.position) || 'bottom-center');
+  const capsuleAtTop = !dockPosStr.startsWith('top-') && (config.sys && config.sys.capsulePos === 'top') && !(config.sys && config.sys.capsuleHidden === true);
   let target;
-  if (dockExpanded) {
+  if (dockExpanded || capsuleAtTop) {
     target = { x: db.x, y: db.y + 1, width: db.width, height: Math.max(100, db.height - 1) };
   } else if (pos === 'top') {
     const ch = Math.min(db.height - 1, Math.max(170, Math.round(dockCompactHint.h || 170)));
@@ -5168,6 +5170,7 @@ ipcMain.on('config:set', (_e, section, val) => {
     if ('glassBlur' in val || 'material' in val) { if (val.glassBlur === 'auto') { glassFailed = new Set(); delete config.sys.glassAutoFailed; } resolveGlassMethod('setting'); }
     if ('material' in val && palette && !palette.isDestroyed()) palette.webContents.send('glass:method', { method: glassActive, material: config.sys.material === 'frosted' ? 'frosted' : 'liquid' });
     if ('tint' in val || 'glassBlur' in val || 'material' in val || 'liquidBlur' in val || 'liquidSoftBlur' in val || 'liquidBlurMode' in val) { glassSig = ''; pushGlass(null); if (win && !win.isDestroyed()) win.webContents.send('glass:resend'); }
+    if ('capsulePos' in val || 'capsuleHidden' in val || 'position' in val) { fitDockWindow(); glassSig = ''; pushGlass(null); }
     if (win && !win.isDestroyed()) win.webContents.send('config:changed', config.sys);
   }
 });

@@ -57,6 +57,11 @@ html, body {
 }
 .dock[data-pos^="top-"] .dock-stack { transform: translateY(-10px) scale(.96); transform-origin: 50% 0; }
 .dock-stack.stack-open { opacity: 1; visibility: visible; pointer-events: auto; transform: none !important; transition: opacity .2s var(--ease-apple), transform .46s cubic-bezier(.22,1.2,.36,1), visibility 0s; }
+.dock-stack.capsule-float-top {
+  position: fixed; left: 50%; top: calc(var(--inset-t, 0px) + 12px); bottom: auto; z-index: 6;
+  transform: translateX(-50%) translateY(-10px) scale(.96); transform-origin: 50% 0;
+}
+.dock-stack.capsule-float-top.stack-open { transform: translateX(-50%) !important; }
 .dock-stack-track {
   position: relative; width: 100%; height: 48px; border-radius: 22px; transform-style: preserve-3d;
 }
@@ -64,8 +69,10 @@ html, body {
   position: absolute; inset: 0; width: 100%; max-width: none; height: 48px;
   box-shadow: none; backface-visibility: hidden;
 }
-.dock:not(.music-mode) .dock-stack-track > .dock-music { opacity: 0; visibility: hidden; pointer-events: none; }
-.dock.music-mode .dock-stack-track > .dock-search { opacity: 0; visibility: hidden; pointer-events: none; }
+.dock:not(.music-mode) .dock-stack-track > .dock-music,
+.dock-stack:not(.music-mode) .dock-stack-track > .dock-music { opacity: 0; visibility: hidden; pointer-events: none; }
+.dock.music-mode .dock-stack-track > .dock-search,
+.dock-stack.music-mode .dock-stack-track > .dock-search { opacity: 0; visibility: hidden; pointer-events: none; }
 .dock-stack > .nb-card-ghost {
   position: absolute !important; inset: 0 !important; width: 100% !important; height: 48px !important;
   pointer-events: none !important; z-index: 6; border-radius: 22px;
@@ -1106,6 +1113,7 @@ select.st-input:focus { background-color: rgba(28,35,58,.98); }
   z-index: 30;
 }
 .dock[data-pos^="top-"] .notice-card { bottom: auto; top: calc(100% + 10px); transform: translateX(-50%) translateY(-10px) scale(.96); transform-origin: 50% 0; }
+.notice-card.notice-top { position: fixed; bottom: auto; top: calc(var(--inset-t, 0px) + 68px); left: 50%; transform: translateX(-50%) translateY(-10px) scale(.96); transform-origin: 50% 0; }
 .notice-card.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); transition: opacity .2s var(--ease-apple), transform .32s var(--ease-spring), visibility 0s; }
 .nc-icon { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--accent-soft); display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; overflow: hidden; }
 .nc-icon img { width: 100%; height: 100%; object-fit: contain; }
