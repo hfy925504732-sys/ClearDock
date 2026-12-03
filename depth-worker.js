@@ -10,9 +10,9 @@ const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 const IDLE_MS = Math.max(1500, Number(process.env.CLEARDOCK_DEPTH_IDLE_MS) || 8000);
 
-let session = null;
-let sessionPath = '';
-let sessionPromise = null;
+const SALIENT_SIZE = 320;
+const sessions = new Map(); // modelPath -> InferenceSession
+const sessionPromises = new Map(); // modelPath -> Promise<InferenceSession | null>
 let inFlight = 0;
 let idleTimer = null;
 
@@ -25,11 +25,13 @@ function clearIdleTimer() {
 
 async function shutdownNow() {
   clearIdleTimer();
-  const s = session;
-  session = null;
-  sessionPath = '';
-  if (s && typeof s.release === 'function') {
-    try { await s.release(); } catch (_) {}
+  const list = Array.from(sessions.values());
+  sessions.clear();
+  sessionPromises.clear();
+  for (const s of list) {
+    if (s && typeof s.release === 'function') {
+      try { await s.release(); } catch (_) {}
+    }
   }
   process.exit(0);
 }
@@ -44,31 +46,27 @@ function armIdleTimer() {
 
 async function ensureSession(modelPath) {
   if (!ort || !modelPath) return null;
-  if (session && sessionPath === modelPath) return session;
-  if (sessionPromise) return sessionPromise;
-  sessionPromise = (async () => {
+  if (sessions.has(modelPath)) return sessions.get(modelPath);
+  if (sessionPromises.has(modelPath)) return sessionPromises.get(modelPath);
+  const p = (async () => {
     try {
-      if (session && typeof session.release === 'function') {
-        try { await session.release(); } catch (_) {}
-      }
-      session = null;
       const threads = Math.max(2, Math.min(4, (os.cpus() && os.cpus().length) || 4));
       const s = await ort.InferenceSession.create(modelPath, {
         executionProviders: ['cpu'],
         graphOptimizationLevel: 'all',
         intraOpNumThreads: threads,
       });
-      session = s;
-      sessionPath = modelPath;
+      sessions.set(modelPath, s);
       return s;
     } catch (e) {
-      console.error('[depth-worker] session create failed:', e && e.message ? e.message : e);
+      console.error('[depth-worker] session create failed:', modelPath, e && e.message ? e.message : e);
       return null;
     } finally {
-      sessionPromise = null;
+      sessionPromises.delete(modelPath);
     }
   })();
-  return sessionPromise;
+  sessionPromises.set(modelPath, p);
+  return p;
 }
 
 async function runInference(msg) {
@@ -107,7 +105,69 @@ async function runInference(msg) {
     norm[i] = v < 0 ? 0 : (v > 1 ? 1 : v);
   }
   const depthB64 = Buffer.from(norm.buffer, norm.byteOffset, norm.byteLength).toString('base64');
-  return { id: msg.id, ok: true, depthB64, w: sw, h: sh, ms: Date.now() - t0 };
+
+  // 第二引擎：Silueta 显著性前景抠图（320x320 -> 双线性回采到 sw x sh，动漫人物/人像/车船等主体发丝级识别）
+  let salientB64 = '';
+  let salientMs = 0;
+  if (msg.salientModelPath) {
+    const ts0 = Date.now();
+    try {
+      const sSess = await ensureSession(msg.salientModelPath);
+      if (sSess) {
+        const S = SALIENT_SIZE;
+        const sHw = S * S;
+        const sChw = new Float32Array(3 * sHw);
+        for (let y = 0; y < S; y++) {
+          const fy = (y + 0.5) * sh / S - 0.5;
+          const y0 = Math.max(0, Math.min(sh - 1, Math.floor(fy)));
+          const y1 = Math.min(sh - 1, y0 + 1);
+          const wy = Math.max(0, Math.min(1, fy - y0));
+          for (let x = 0; x < S; x++) {
+            const fx = (x + 0.5) * sw / S - 0.5;
+            const x0 = Math.max(0, Math.min(sw - 1, Math.floor(fx)));
+            const x1 = Math.min(sw - 1, x0 + 1);
+            const wx = Math.max(0, Math.min(1, fx - x0));
+            const i00 = (y0 * sw + x0) * 3, i10 = (y0 * sw + x1) * 3;
+            const i01 = (y1 * sw + x0) * 3, i11 = (y1 * sw + x1) * 3;
+            const dst = y * S + x;
+            const r = ((srcRgb[i00] * (1 - wx) + srcRgb[i10] * wx) * (1 - wy) + (srcRgb[i01] * (1 - wx) + srcRgb[i11] * wx) * wy) / 255.0;
+            const g = ((srcRgb[i00 + 1] * (1 - wx) + srcRgb[i10 + 1] * wx) * (1 - wy) + (srcRgb[i01 + 1] * (1 - wx) + srcRgb[i11 + 1] * wx) * wy) / 255.0;
+            const b = ((srcRgb[i00 + 2] * (1 - wx) + srcRgb[i10 + 2] * wx) * (1 - wy) + (srcRgb[i01 + 2] * (1 - wx) + srcRgb[i11 + 2] * wx) * wy) / 255.0;
+            sChw[dst] = (r - MEAN[0]) / STD[0];
+            sChw[sHw + dst] = (g - MEAN[1]) / STD[1];
+            sChw[sHw * 2 + dst] = (b - MEAN[2]) / STD[2];
+          }
+        }
+        const sIn = sSess.inputNames[0] || 'input.1';
+        const sOut = sSess.outputNames[0] || '1959';
+        const sRes = await sSess.run({ [sIn]: new ort.Tensor('float32', sChw, [1, 3, S, S]) });
+        const sRaw = sRes[sOut].data;
+        const sNorm = new Float32Array(hw);
+        for (let y = 0; y < sh; y++) {
+          const fy = (y + 0.5) * S / sh - 0.5;
+          const y0 = Math.max(0, Math.min(S - 1, Math.floor(fy)));
+          const y1 = Math.min(S - 1, y0 + 1);
+          const wy = Math.max(0, Math.min(1, fy - y0));
+          for (let x = 0; x < sw; x++) {
+            const fx = (x + 0.5) * S / sw - 0.5;
+            const x0 = Math.max(0, Math.min(S - 1, Math.floor(fx)));
+            const x1 = Math.min(S - 1, x0 + 1);
+            const wx = Math.max(0, Math.min(1, fx - x0));
+            const top = sRaw[y0 * S + x0] * (1 - wx) + sRaw[y0 * S + x1] * wx;
+            const bot = sRaw[y1 * S + x0] * (1 - wx) + sRaw[y1 * S + x1] * wx;
+            const v = top * (1 - wy) + bot * wy;
+            sNorm[y * sw + x] = v < 0 ? 0 : (v > 1 ? 1 : v);
+          }
+        }
+        salientB64 = Buffer.from(sNorm.buffer, sNorm.byteOffset, sNorm.byteLength).toString('base64');
+        salientMs = Date.now() - ts0;
+      }
+    } catch (e) {
+      console.error('[depth-worker] salient inference failed:', e && e.message ? e.message : e);
+    }
+  }
+
+  return { id: msg.id, ok: true, depthB64, salientB64, w: sw, h: sh, ms: Date.now() - t0, salientMs };
 }
 
 process.on('message', async (msg) => {

@@ -101,7 +101,7 @@ html, body {
 .nb-title { font-size: 12.5px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nb-sub { font-size: 10.5px; color: rgba(236,240,248,.74); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nb-sub[hidden] { display: none; }
-.nb-right { display: flex; align-items: center; gap: 5px; flex: none; margin-left: auto; }
+.nb-right { display: flex; align-items: center; gap: 5px; flex: none; margin-left: auto; position: relative; z-index: 2; }
 .nb-act { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.11); color: #fff; font: inherit; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 99px; cursor: pointer; transition: background .16s var(--ease-apple), transform .16s var(--ease-spring); }
 .nb-act:hover { background: var(--accent-soft); border-color: var(--accent-glow); transform: scale(1.04); }
 .nb-act[hidden] { display: none !important; }
@@ -135,7 +135,7 @@ html, body {
 .drop-ow-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #fff; font-size: 12px; cursor: pointer; transition: background .15s; }
 .drop-ow-btn:hover { background: rgba(255,255,255,.18); }
 .drop-ow-btn img { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
-.nb-dismiss { width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: rgba(255,255,255,.76); font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.nb-dismiss { width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.10); color: rgba(255,255,255,.82); font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center; position: relative; z-index: 3; }
 .nb-dismiss:hover { background: rgba(255,255,255,.20); color: #fff; }
 .nb-dismiss[hidden] { display: none; }
 .nb-pager { font-size: 10px; padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.10); color: rgba(236,240,248,.78); font-variant-numeric: tabular-nums; }

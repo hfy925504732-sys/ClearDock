@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-03",
+  "quark": {
+    "label": "夸克网盘（国内高速直链）",
+    "url": "https://pan.quark.cn/s/919fa667c5f5",
+    "shareText": "https://pan.quark.cn/s/919fa667c5f5"
+  },
+  "githubRelease": {
+    "label": "GitHub Releases（官方发布页）",
+    "url": "https://github.com/hfy925504732-sys/ClearDock/releases/latest"
+  }
+}

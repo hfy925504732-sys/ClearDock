@@ -10,10 +10,11 @@ const MODEL_W = 448; // 14 * 32
 const MODEL_H = 252; // 14 * 18
 
 let modelPathResolved = '';
+let salientPathResolved = '';
 
-// 整屏 3D 深度缓存（换一次壁纸只推理 1 次 ~100ms，之后任意移动/缩放时钟 <4ms 实时切片！）
-// 主进程仅保留约 790KB 轻量缓存，不直接加载 onnxruntime-node，避免 260MB C++ 堆常驻。
-let cachedFrame = null; // { sig, w, h, rgb: Uint8Array, depth: Float32Array, ts }
+// 整屏双引擎 AI 缓存（Depth-Anything-V2 相对深度 + Silueta 显著性前景抠图，换壁纸只推理 1 次，之后任意移动/缩放时钟 <15ms 实时切片！）
+// 主进程仅保留约 1.2MB 轻量缓存，不直接加载 onnxruntime-node，避免 C++ 堆常驻。
+let cachedFrame = null; // { sig, w, h, rgb: Uint8Array, depth: Float32Array, salient: Float32Array|null, ts }
 let inferLock = null;
 
 // 按需拉起的推理子进程：空闲 8 秒自动退出，100% 归还 ONNX 内存给系统
@@ -29,6 +30,18 @@ function findModelPath() {
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) { modelPathResolved = p; return p; }
+  }
+  return '';
+}
+
+function findSalientModelPath() {
+  if (salientPathResolved && fs.existsSync(salientPathResolved)) return salientPathResolved;
+  const candidates = [
+    path.join(__dirname, 'assets', 'ai', 'silueta.onnx'),
+    path.join(process.resourcesPath || __dirname, 'app', 'assets', 'ai', 'silueta.onnx'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) { salientPathResolved = p; return p; }
   }
   return '';
 }
@@ -90,7 +103,7 @@ function disposeWorker() {
   try { child.kill(); } catch (_) {}
 }
 
-async function runWorkerInference(srcRgb, sw, sh, modelPath) {
+async function runWorkerInference(srcRgb, sw, sh, modelPath, salientModelPath = '') {
   const child = ensureWorker();
   if (!child) return null;
   const id = ++workerSeq;
@@ -99,10 +112,10 @@ async function runWorkerInference(srcRgb, sw, sh, modelPath) {
     const timer = setTimeout(() => {
       workerPending.delete(id);
       reject(new Error('worker_timeout'));
-    }, 15000);
+    }, 20000);
     workerPending.set(id, { resolve, reject, timer });
     try {
-      child.send({ id, rgbB64, w: sw, h: sh, modelPath });
+      child.send({ id, rgbB64, w: sw, h: sh, modelPath, salientModelPath });
     } catch (e) {
       clearTimeout(timer);
       workerPending.delete(id);
@@ -114,7 +127,15 @@ async function runWorkerInference(srcRgb, sw, sh, modelPath) {
   const hw = sw * sh;
   if (buf.byteLength < hw * 4) return null;
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + hw * 4);
-  return { norm: new Float32Array(ab), ms: msg.ms || 0 };
+  let salient = null;
+  if (msg.salientB64) {
+    const sBuf = Buffer.from(msg.salientB64, 'base64');
+    if (sBuf.byteLength >= hw * 4) {
+      const sAb = sBuf.buffer.slice(sBuf.byteOffset, sBuf.byteOffset + hw * 4);
+      salient = new Float32Array(sAb);
+    }
+  }
+  return { norm: new Float32Array(ab), salient, ms: msg.ms || 0, salientMs: msg.salientMs || 0 };
 }
 
 async function ensureSession() {
@@ -209,25 +230,28 @@ async function updateWallpaperDepth(rgbBuf, w, h, sig, debugPath = '', source = 
       sw = MODEL_W; sh = MODEL_H;
     }
 
+    const smp = findSalientModelPath();
     let out = null;
     try {
-      out = await runWorkerInference(srcRgb, sw, sh, mp);
+      out = await runWorkerInference(srcRgb, sw, sh, mp, smp);
     } catch (e) {
       // 子进程若在请求间隙刚自动退出，自动拉起一次重试确保 100% 稳定
       console.warn('[depth-ai] worker retry:', e && e.message ? e.message : e);
-      try { out = await runWorkerInference(srcRgb, sw, sh, mp); } catch (e2) {
+      try { out = await runWorkerInference(srcRgb, sw, sh, mp, smp); } catch (e2) {
         console.error('[depth-ai] worker failed:', e2 && e2.message ? e2.message : e2);
         return null;
       }
     }
     if (!out || !out.norm) return null;
     const norm = out.norm;
+    const salient = out.salient || null;
 
-    cachedFrame = { sig: sig || String(Date.now()), source: source || '', w: sw, h: sh, rgb: new Uint8Array(srcRgb), depth: norm, ts: Date.now() };
-    console.log(`[depth-ai] inferred ${sw}x${sh} in ${Date.now() - t0}ms (worker=${out.ms}ms) src=${cachedFrame.source} sig=${cachedFrame.sig.slice(0, 48)}`);
+    cachedFrame = { sig: sig || String(Date.now()), source: source || '', w: sw, h: sh, rgb: new Uint8Array(srcRgb), depth: norm, salient, ts: Date.now() };
+    console.log(`[depth-ai] inferred ${sw}x${sh} in ${Date.now() - t0}ms (worker=${out.ms}ms salient=${out.salientMs || 0}ms) src=${cachedFrame.source} sig=${cachedFrame.sig.slice(0, 48)}`);
     if (debugPath) {
       try {
-        const dw = sw * 2, dh = sh;
+        const cols = salient ? 3 : 2;
+        const dw = sw * cols, dh = sh;
         const dbg = new Uint8Array(dw * dh * 4);
         for (let y = 0; y < sh; y++) {
           for (let x = 0; x < sw; x++) {
@@ -237,6 +261,11 @@ async function updateWallpaperDepth(rgbBuf, w, h, sig, debugPath = '', source = 
             const ro = (y * dw + sw + x) * 4;
             const g = Math.round(norm[si] * 255);
             dbg[ro] = g; dbg[ro + 1] = g; dbg[ro + 2] = g; dbg[ro + 3] = 255;
+            if (salient) {
+              const so = (y * dw + sw * 2 + x) * 4;
+              const sg = Math.round(salient[si] * 255);
+              dbg[so] = sg; dbg[so + 1] = sg; dbg[so + 2] = sg; dbg[so + 3] = 255;
+            }
           }
         }
         fs.writeFileSync(debugPath, encodeRgbaPng(dw, dh, dbg));
@@ -350,7 +379,7 @@ function guidedFilterColor(localR, localG, localB, p, w, h, r, eps) {
 //   Alpha=255 代表远景背景区域（完整显示时钟文字）
 //   Alpha=0   代表近景前景物体（时钟文字被前景物体自然遮挡）
 // 渲染端直接对原 HTML 文字容器套用 GPU mask-image，0 像素偏移、字体/字距/阴影 100% 保持原样且永不消失！
-function sliceForegroundMask(rx, ry, rw, rh, frame = cachedFrame, hiResCrop = null) {
+function sliceForegroundMask(rx, ry, rw, rh, frame = cachedFrame, hiResCrop = null, mode = 'auto') {
   if (!frame || !frame.depth || rw <= 0.01 || rh <= 0.01) {
     return { ok: false, reason: 'no-depth-cache' };
   }
@@ -361,15 +390,16 @@ function sliceForegroundMask(rx, ry, rw, rh, frame = cachedFrame, hiResCrop = nu
 
   const { outW, outH } = computeSliceSize(crw, crh);
   const fw = frame.w, fh = frame.h;
-  const fDepth = frame.depth, fRgb = frame.rgb;
+  const fDepth = frame.depth, fRgb = frame.rgb, fSalient = frame.salient || null;
   const useHiRes = !!(hiResCrop && hiResCrop.rgb && hiResCrop.w === outW && hiResCrop.h === outH && hiResCrop.rgb.length >= outW * outH * 3);
 
   const localD = new Float32Array(outW * outH);
+  const localS = fSalient ? new Float32Array(outW * outH) : null;
   const localR = new Uint8Array(outW * outH);
   const localG = new Uint8Array(outW * outH);
   const localB = new Uint8Array(outW * outH);
 
-  // 1. 像素中心严格对齐双线性采样局部深度图；色彩优先直接采用原生高清裁剪原图（消除 10~15px 低分错位！）
+  // 1. 像素中心严格对齐双线性采样局部深度图 & 显著性主体图；色彩优先直接采用原生高清裁剪原图（消除低分错位）
   for (let y = 0; y < outH; y++) {
     const gy = (cry + (y + 0.5) / outH * crh) * fh - 0.5;
     const y0 = Math.max(0, Math.min(fh - 1, Math.floor(gy)));
@@ -387,6 +417,12 @@ function sliceForegroundMask(rx, ry, rw, rh, frame = cachedFrame, hiResCrop = nu
       const db = fDepth[i01] * (1 - wx) + fDepth[i11] * wx;
       localD[idx] = dt * (1 - wy) + db * wy;
 
+      if (localS) {
+        const st = fSalient[i00] * (1 - wx) + fSalient[i10] * wx;
+        const sb = fSalient[i01] * (1 - wx) + fSalient[i11] * wx;
+        localS[idx] = st * (1 - wy) + sb * wy;
+      }
+
       if (useHiRes) {
         const ho = idx * 3;
         localR[idx] = hiResCrop.rgb[ho];
@@ -401,8 +437,84 @@ function sliceForegroundMask(rx, ry, rw, rh, frame = cachedFrame, hiResCrop = nu
     }
   }
 
-  // 2. 分析局部深度分布：用 Otsu 最大类间方差法自适应找到“远景背景”与“近景物体”的自然断层
   const n = outW * outH;
+  const effMode = (mode === 'salient' || mode === 'depth') ? mode : 'auto';
+
+  // 1.5 双引擎智能融合：Silueta 显著性前景抠图分支（动漫人物、人像、车船、独立剪影等发丝级精准贴合）
+  function trySalientMask(strict) {
+    if (!localS) return null;
+    let maxS = 0, minS = 1, fgStrong = 0, clearCnt = 0;
+    for (let i = 0; i < n; i++) {
+      const s = localS[i];
+      if (s > maxS) maxS = s;
+      if (s < minS) minS = s;
+      if (s >= 0.55) fgStrong++;
+      if (s >= 0.65 || s <= 0.25) clearCnt++;
+    }
+    const fgStrongRatio = fgStrong / n;
+    const clearRatio = clearCnt / n;
+    if (strict) {
+      // 智能模式严格判定：必须有明确高置信主体且边界清晰，纯风景/雾气/云海自动交还给 3D 深度引擎
+      if (maxS < 0.72 || minS > 0.25 || fgStrongRatio < 0.015 || fgStrongRatio > 0.68 || clearRatio < 0.72) {
+        return null;
+      }
+      // 双引擎物理交叉校验：显著主体的 3D 相对深度不能明显远于背景（防止天空中的太阳/月亮/云朵误遮挡时钟）
+      let dFg = 0, cFg = 0, dBg = 0, cBg = 0;
+      for (let i = 0; i < n; i++) {
+        if (localS[i] >= 0.55) { dFg += localD[i]; cFg++; }
+        else if (localS[i] <= 0.25) { dBg += localD[i]; cBg++; }
+      }
+      if (cFg > 0 && cBg > 0 && (dFg / cFg) < (dBg / cBg) - 0.02) {
+        return null;
+      }
+    } else {
+      if (maxS < 0.42 || minS > 0.45 || (maxS - minS) < 0.22) {
+        return null;
+      }
+    }
+
+    // 双轮高清全彩引导滤波：把 320x320 主体预测边缘精准锁死到高清原图发丝与物体轮廓
+    const r1 = useHiRes ? 8 : 5;
+    const r2 = useHiRes ? 3 : 2;
+    const q1 = guidedFilterColor(localR, localG, localB, localS, outW, outH, r1, 0.0008);
+    const q2 = guidedFilterColor(localR, localG, localB, q1, outW, outH, r2, 0.00018);
+
+    const rgba = new Uint8Array(n * 4);
+    let fgPixels = 0;
+    for (let i = 0; i < n; i++) {
+      let a = q2[i];
+      a = a < 0.38 ? 0 : (a > 0.62 ? 1 : (a - 0.38) / 0.24);
+      const byteA = Math.round(a * 255);
+      const o = i * 4;
+      rgba[o] = 255; rgba[o + 1] = 255; rgba[o + 2] = 255; rgba[o + 3] = 255 - byteA;
+      if (byteA > 128) fgPixels++;
+    }
+    const fgPct = fgPixels / n;
+    if (fgPct < 0.008 || fgPct > 0.72) return null;
+    const pngBuf = encodeRgbaPng(outW, outH, rgba);
+    return {
+      ok: true,
+      w: outW,
+      h: outH,
+      hiRes: useHiRes,
+      fgPct: Number((fgPct * 100).toFixed(1)),
+      gap: Number((maxS - minS).toFixed(3)),
+      reason: strict ? 'salient-auto' : 'salient-forced',
+      png: 'data:image/png;base64,' + pngBuf.toString('base64'),
+    };
+  }
+
+  if (effMode === 'salient') {
+    const sm = trySalientMask(false);
+    if (sm) return sm;
+    return { ok: true, png: '', fgPct: 0, reason: 'salient-empty' };
+  }
+  if (effMode === 'auto' && localS) {
+    const sm = trySalientMask(true);
+    if (sm) return sm;
+  }
+
+  // 2. 分析局部深度分布：用 Otsu 最大类间方差法自适应找到“远景背景”与“近景物体”的自然断层
   const sorted = Float32Array.from(localD).sort();
   const d02 = sorted[Math.floor(n * 0.02)];
   const d98 = sorted[Math.floor(n * 0.98)];

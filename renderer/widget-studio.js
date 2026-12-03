@@ -236,7 +236,10 @@
       }
       spec.appendChild(makeRow('显示农历', makeSwitch(c.showLunar !== false, (v) => updateInst(inst.id, { cfg: { showLunar: v } }))));
       spec.appendChild(makeRow('12 小时制', makeSwitch(!!c.hour12, (v) => updateInst(inst.id, { cfg: { hour12: v } }))));
-      spec.appendChild(makeRow('景深效果', makeSwitch(!!c.depthEffect, (v) => updateInst(inst.id, { cfg: { depthEffect: v } }))));
+      spec.appendChild(makeRow('景深效果', makeSwitch(!!c.depthEffect, (v) => { updateInst(inst.id, { cfg: { depthEffect: v } }); render(); })));
+      if (c.depthEffect) {
+        spec.appendChild(makeRow('景深引擎', makePills([['auto', '智能融合'], ['salient', '主体抠图'], ['depth', '风景深度']], c.depthMode || 'auto', (v) => { updateInst(inst.id, { cfg: { depthMode: v } }); render(); })));
+      }
       spec.appendChild(makeRow('字体风格', makePills(FONTS.map(([v, l]) => [v, l, `font-family:${v}`]), c.font || FONTS[0][0], (v) => { updateInst(inst.id, { cfg: { font: v } }); render(); })));
       const fontSel = document.createElement('select');
       fontSel.className = 'sys-font-select';

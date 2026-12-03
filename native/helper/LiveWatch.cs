@@ -271,10 +271,77 @@ internal static class LiveWatch
 
 	static readonly string[] Recorders = { "obs64", "obs32", "obs", "bdcam", "bandicam", "CamtasiaRecorder", "Captura", "ScreenToGif", "EVCapture", "ApowerREC", "oCam" };
 
+	static bool IsObsProcessName(string name)
+	{
+		return string.Equals(name, "obs64", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(name, "obs32", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(name, "obs", StringComparison.OrdinalIgnoreCase);
+	}
+
+	// 读取 OBS 实时会话日志，仅当处于 Recording Start / Streaming Start 尚未 Stop 时才判定正在录屏
+	static bool ObsIsActivelyRecording(Process proc)
+	{
+		try
+		{
+			string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "obs-studio", "logs");
+			if (!Directory.Exists(dir)) return false;
+			string[] files = Directory.GetFiles(dir, "*.txt");
+			if (files.Length == 0) return false;
+			string latest = null;
+			DateTime latestTime = DateTime.MinValue;
+			for (int i = 0; i < files.Length; i++)
+			{
+				DateTime t = File.GetLastWriteTimeUtc(files[i]);
+				if (t > latestTime) { latestTime = t; latest = files[i]; }
+			}
+			if (latest == null) return false;
+			try
+			{
+				DateTime procStart = proc.StartTime.ToUniversalTime();
+				if (latestTime < procStart.AddSeconds(-10)) return false;
+			}
+			catch { }
+			string text;
+			using (FileStream fs = new FileStream(latest, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+			{
+				long start = Math.Max(0, fs.Length - 65536);
+				fs.Seek(start, SeekOrigin.Begin);
+				using (StreamReader sr = new StreamReader(fs, Encoding.UTF8, true))
+				{
+					text = sr.ReadToEnd();
+				}
+			}
+			int recStart = text.LastIndexOf("==== Recording Start", StringComparison.OrdinalIgnoreCase);
+			int recStop = text.LastIndexOf("==== Recording Stop", StringComparison.OrdinalIgnoreCase);
+			if (recStart >= 0 && recStart > recStop) return true;
+			int strStart = text.LastIndexOf("==== Streaming Start", StringComparison.OrdinalIgnoreCase);
+			int strStop = text.LastIndexOf("==== Streaming Stop", StringComparison.OrdinalIgnoreCase);
+			if (strStart >= 0 && strStart > strStop) return true;
+		}
+		catch { }
+		return false;
+	}
+
 	public static Dictionary<string, object> ActivityDict()
 	{
 		List<string> mic = CapabilityInUse("microphone"), cam = CapabilityInUse("webcam"), rec = new List<string>();
-		foreach (string r in Recorders) { Process[] ps = Process.GetProcessesByName(r); if (ps.Length > 0) rec.Add(r); foreach (var p in ps) p.Dispose(); }
+		bool obsAdded = false;
+		foreach (string r in Recorders)
+		{
+			Process[] ps = Process.GetProcessesByName(r);
+			if (ps.Length > 0)
+			{
+				if (IsObsProcessName(r))
+				{
+					if (!obsAdded && ObsIsActivelyRecording(ps[0])) { rec.Add("OBS"); obsAdded = true; }
+				}
+				else
+				{
+					rec.Add(r);
+				}
+			}
+			foreach (var p in ps) p.Dispose();
+		}
 		bool? muted = null;
 		try { muted = MicMuted(); } catch { }
 		return new Dictionary<string, object> {

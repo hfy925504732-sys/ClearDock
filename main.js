@@ -2378,14 +2378,15 @@ ipcMain.handle('sys:depth-mask', async (_e, rect) => {
         hiResCrop = { rgb: Buffer.from(cr.rgb, 'base64'), w: cr.w, h: cr.h };
       }
     } catch (_) {}
-    const sliced = depthEngine.sliceForegroundMask(rx, ry, rw, rh, undefined, hiResCrop);
+    const mode = String(rect.mode || 'auto');
+    const sliced = depthEngine.sliceForegroundMask(rx, ry, rw, rh, undefined, hiResCrop, mode);
     sliced.v = depthVersion;
     sliced.source = depthEngine.getCachedFrame()?.source || '';
     if (!sliced.ok && sliced.reason === 'no-depth-cache') {
       // 缓存尚未就绪时标记 covered=true，通知前端 2.5 秒后自动重试，绝不永久失去景深
       sliced.covered = true;
     }
-    console.log(`[depth] slice v=${depthVersion} (${rx.toFixed(2)},${ry.toFixed(2)},${rw.toFixed(2)},${rh.toFixed(2)}) hi=${hiResCrop ? 1 : 0} -> ok=${sliced.ok} fg=${sliced.fgPct || 0}% gap=${sliced.gap || 0} png=${(sliced.png || '').length}B ${sliced.reason || ''}`);
+    console.log(`[depth] slice v=${depthVersion} mode=${mode} (${rx.toFixed(2)},${ry.toFixed(2)},${rw.toFixed(2)},${rh.toFixed(2)}) hi=${hiResCrop ? 1 : 0} -> ok=${sliced.ok} fg=${sliced.fgPct || 0}% gap=${sliced.gap || 0} png=${(sliced.png || '').length}B ${sliced.reason || ''}`);
     return sliced;
   } catch (e) {
     console.error('[depth] sys:depth-mask err:', e && e.message ? e.message : e);
@@ -5292,9 +5293,9 @@ function aiSystemPrompt(jsonMode) {
     '现在是 ' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + wd + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '。',
     '你可以调用工具直接替用户操作：启动/切换/关闭/最小化/最大化/还原应用窗口；打开文件、文件夹、回收站和网址；新建文件夹和文本笔记；搜索文件；查看和清空回收站；搜索并播放音乐（按歌名/歌手/专辑）、暂停/切歌/播放模式；调音量、亮度；设倒计时提醒；复制文字到剪贴板；打开 Windows 设置的具体页面；联网搜索。',
     '规则：',
-    '1. 用户意图明确时直接调用工具执行，不要反问“是否需要”“请确认”；执行完用一两句中文说明结果。',
-    '2. 每个操作只调用一次。工具返回结果后就代表已经完成，绝对不要为了“确认”而重复调用同一个工具。',
-    '3. 对话历史里提到的操作都已经执行过了，不要重新执行；只执行用户最新这条消息要求的操作。',
+    '1. 每一条新的用户消息都是独立的新请求！只要用户本轮要求执行任何电脑操作（播放/控制音乐、打开/关闭/最小化/最大化应用、调音量/亮度、搜文件/开文件夹/新建笔记或文件夹、设倒计时提醒、打开设置、清空回收站、复制剪贴板、联网搜索等），都必须真实调用对应工具执行，绝不允许只用文字回复“已为您完成”或谎称“我无法直接操作电脑”。',
+    '2. 同一轮内每个操作只调用一次。工具返回结果后就代表本轮已完成，直接用一两句中文告知结果，不要为了确认重复调用。',
+    '3. 对话历史仅作上下文参考，不要重新执行历史旧指令；但只要用户本轮再次提出相同或新的操作（如再次放歌、换一首歌、再打开某软件），必须重新调用工具真实执行。',
     '4. 只有真正有歧义或缺少必要信息时才提问（例如搜到多个不同的同名文件），提问要简短并列出选项。',
     '5. 打开应用用 launch_app；关闭/最小化/最大化窗口用 window_control（close 是正常关闭，不会强制结束进程）。',
     '6. 放歌用 play_music（“放许嵩的歌”→ play_music{query:"许嵩"}）；暂停/继续/切歌/播放模式用 music_control；音量用 set_volume。',

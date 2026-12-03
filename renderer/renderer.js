@@ -527,10 +527,28 @@
     for(const [key,item] of capsuleMap)if(key.startsWith('notice:')&&!keep.has(key))capsuleMap.delete(key);
     capsuleRender();
   }
-  liveActivity?.querySelector('.nb-act')?.addEventListener('click',e=>{e.stopPropagation();const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);if(c?.action)c.action();});
-  liveActivity?.querySelector('.nb-act2')?.addEventListener('click',e=>{e.stopPropagation();const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);if(c?.action2)c.action2();});
-  liveActivity?.querySelector('.nb-dismiss')?.addEventListener('click',async e=>{e.stopPropagation();const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);if(!c)return;if(c.dismiss){c.dismiss();return;}if(c.kind==='notification'){if(c.rich)await g.liveNotifyDismiss?.(c.id);else await g.attnDismiss?.(c.id);capsuleRemove(c.key);}});
-  liveActivity?.addEventListener('click',()=>{const current=capsuleSnapshot().find(x=>x.key===capsuleSelected)||capsuleSnapshot()[0];if(current?.action)current.action();else if(current?.kind==='notification')g.attnOpen?.(current.id);});
+  liveActivity?.querySelector('.nb-act')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);if(c?.action)c.action();});
+  liveActivity?.querySelector('.nb-act2')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);if(c?.action2)c.action2();});
+  const nbDismissBtn=liveActivity?.querySelector('.nb-dismiss');
+  nbDismissBtn?.addEventListener('pointerdown',e=>{e.stopPropagation();});
+  nbDismissBtn?.addEventListener('mousedown',e=>{e.stopPropagation();});
+  nbDismissBtn?.addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    const c=capsuleSnapshot().find(x=>x.key===capsuleSelected)||capsuleSnapshot()[0];
+    if(!c)return;
+    if(c.dismiss){c.dismiss();return;}
+    if(c.kind==='notification'){
+      capsuleRemove(c.key);
+      if(c.rich)g.liveNotifyDismiss?.(c.id).catch?.(()=>{});
+      else g.attnDismiss?.(c.id).catch?.(()=>{});
+    }
+  });
+  liveActivity?.addEventListener('click',e=>{
+    if(e.target&&e.target.closest('.nb-dismiss,.nb-act,.nb-act2,.nb-right,button'))return;
+    const current=capsuleSnapshot().find(x=>x.key===capsuleSelected)||capsuleSnapshot()[0];
+    if(current?.action)current.action();
+    else if(current?.kind==='notification')g.attnOpen?.(current.id);
+  });
   // 3D 层叠卡片滚轮翻页（已调正滚轮方向，并在播放音乐切走无操作 5 秒后自动翻回音乐播放器）
   let nbWheelAt=0,capsuleManualAt=0;
   function animateCapsuleTo(nextKey,dir){
@@ -638,9 +656,9 @@
     if(!noticeCard.classList.contains('open')){noticeCard.classList.add('open');}
   }
   function noticeCurrent(){const c=capsuleSnapshot().find(x=>x.key===capsuleSelected);return c&&c.kind==='notification'&&c.rich?c:null;}
-  noticeCard.querySelector('.nc-open').addEventListener('click',async e=>{e.stopPropagation();const c=noticeCurrent();if(!c)return;capsuleRemove(c.key);await g.liveNotifyOpen?.(c.id);});
-  noticeCard.querySelector('.nc-ignore').addEventListener('click',async e=>{e.stopPropagation();const c=noticeCurrent();if(!c)return;capsuleRemove(c.key);await g.liveNotifyDismiss?.(c.id);});
-  noticeCard.addEventListener('click',()=>{const c=noticeCurrent();if(c){capsuleRemove(c.key);g.liveNotifyOpen?.(c.id);}});
+  noticeCard.querySelector('.nc-open').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const c=noticeCurrent();if(!c)return;capsuleRemove(c.key);g.liveNotifyOpen?.(c.id);});
+  noticeCard.querySelector('.nc-ignore').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const c=noticeCurrent();if(!c)return;capsuleRemove(c.key);g.liveNotifyDismiss?.(c.id);});
+  noticeCard.addEventListener('click',e=>{if(e.target&&e.target.closest('.nc-actions,button'))return;const c=noticeCurrent();if(c){capsuleRemove(c.key);g.liveNotifyOpen?.(c.id);}});
   noticeCard.addEventListener('pointerenter',()=>{noticeCard.dataset.hovering='1';noticeCard.classList.add('paused');g.setMouseIgnore?.(false);});
   noticeCard.addEventListener('pointerleave',()=>{delete noticeCard.dataset.hovering;noticeCard.classList.remove('paused');});
   noticeCard.addEventListener('wheel',e=>{const list=capsuleSnapshot();if(list.length<2)return;e.preventDefault();const now=Date.now();if(now-nbWheelAt<160)return;nbWheelAt=now;stepCapsuleCard(e.deltaY<0?1:-1);},{passive:false});
@@ -1811,7 +1829,7 @@
     if(aiBusy||!text)return;
     if(!aiMode)openAiChat('',false);
     aiChat.push({role:'user',text});aiBusy=true;const seq=++aiChatSeq;renderAiChat();
-    const turns=aiChat.filter(m=>!m.err&&m.text).slice(-16).map(m=>({role:m.role==='user'?'user':'assistant',content:m.role==='user'?m.text:(m.text+(m.actions&&m.actions.length?'\n[当时已完成，无需重复：'+m.actions.map(a=>AI_TOOL_LABEL[a.name]||a.name).join('、')+']':''))}));
+    const turns=aiChat.filter(m=>!m.err&&m.text).slice(-10).map(m=>({role:m.role==='user'?'user':'assistant',content:m.role==='user'?m.text:(m.text+(m.actions&&m.actions.length?'\n[历史工具记录：'+m.actions.map(a=>AI_TOOL_LABEL[a.name]||a.name).join('、')+']':''))}));
     aiTurnFiles=null;
     let res;try{res=await g.aiAskTools?.(turns);}catch(e){res={ok:false,error:e.message};}
     if(seq!==aiChatSeq)return;

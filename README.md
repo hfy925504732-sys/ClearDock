@@ -67,8 +67,11 @@ ClearDock/
 irm https://raw.githubusercontent.com/hfy925504732-sys/ClearDock/main/scripts/install.ps1 | iex
 ```
 
-### 方式 3：直接下载图形化安装包
-前往 [Releases 最新版本](https://github.com/hfy925504732-sys/ClearDock/releases/latest) 下载 `ClearDock-Setup-1.0.0-x64.exe`，双击安装即可开箱即用。
+### 方式 3：直接下载图形化安装包（推荐国内用户用夸克网盘）
+- **国内高速下载（夸克网盘）**：[点击获取安装包](https://pan.quark.cn/s/919fa667c5f5)（后期更新链接统一维护于 [`DOWNLOAD_LINKS.json`](./DOWNLOAD_LINKS.json)）
+- **海外 / 官方发布页**：前往 [GitHub Releases 最新版本](https://github.com/hfy925504732-sys/ClearDock/releases/latest) 下载 `ClearDock-Setup-1.0.0-x64.exe`
+
+双击安装即可开箱即用。
 
 ---
 

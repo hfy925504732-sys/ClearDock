@@ -30,6 +30,17 @@ function parseJsonAction(text, names) {
 }
 function stripJson(text) { return String(text || '').replace(/```(?:json)?[\s\S]*?```/g, '').replace(/\{[\s\S]*"action"[\s\S]*\}/g, '').trim(); }
 
+// 检测用户最新口令是否明显属于需要调用工具的电脑操作（覆盖全部 22 个工具），防止多轮对话后轻量模型漏调工具
+const ACTION_INTENT_RE = /(播放|放一?首|放点|来一?首|听歌|点歌|搜歌|找歌|暂停|继续播|切歌|下一首|上一首|停止播|随机播|单曲循环|顺序播|音量|声音大|声音小|静音|取消静音|亮度|暗一点|亮一点|打开|启动|运行|关闭|退出|关掉|最小化|最大化|还原窗口|切到|切换到|搜索文件|找文件|查找文件|新建文件夹|创建文件夹|建个文件夹|新建笔记|写个笔记|记个笔记|回收站|清空回收站|倒计时|提醒我|分钟后|秒后|复制|剪贴板|系统设置|打开设置|澄台设置|桌面设置|天气|新闻|热搜|查一下|搜一下|百度|网页|官网|https?:\/\/|www\.)/i;
+const FAKE_REPLY_RE = /(无法直接|不能直接|没办法直接|没有权限|不支持直接|无法为您(播放|打开|关闭|调节|设置|控制)|不能(帮您|为您)?(播放|打开|关闭|控制|操作)|请您?手动|已为您(开始)?播放|已开始播放|已为您打开|已为您关闭|已为您(调|设)|已将音量|已将亮度|已切到下一首|已暂停播放)/i;
+
+function lastUserText(hist) {
+  for (let i = (hist || []).length - 1; i >= 0; i--) {
+    if (hist[i] && hist[i].role === 'user') return String(hist[i].content || '').trim();
+  }
+  return '';
+}
+
 function localSummary(actions) {
   if (!actions.length) return '';
   return actions.map((a) => a.result).filter(Boolean).join('；').slice(0, 300) + '。';
@@ -82,11 +93,15 @@ async function runTurn(o) {
   toolsRejectedRef = () => toolsRejected;
   if (!jsonMode) {
     const msgs = [{ role: 'system', content: o.systemPrompt(false) }, ...o.hist];
+    const userMsg = lastUserText(o.hist);
+    const wantsTool = ACTION_INTENT_RE.test(userMsg);
     let emptyRetry = false;
+    let nudgedTool = false;
     for (let i = 0; i < AI_MAX_ROUNDS; i++) {
       if (turn.cancelled) return cancelled();
       let data;
-      try { data = await o.post({ model: o.model, messages: msgs, temperature: 0.3, tools: o.tools }); }
+      const reqBody = { model: o.model, messages: msgs, temperature: 0.3, tools: o.tools, tool_choice: 'auto' };
+      try { data = await o.post(reqBody); }
       catch (e) { if (turn.cancelled) return cancelled(); return { ok: false, error: '请求失败: ' + e.message, actions, confirm }; }
       if (turn.cancelled) return cancelled();
       if (data.error) {
@@ -115,6 +130,14 @@ async function runTurn(o) {
         const r = await run(ja.name, ja.args);
         if (confirm || r.dup) return out(await summarize());
         msgs.push({ role: 'assistant', content: text }); msgs.push({ role: 'user', content: '[操作结果] ' + ja.name + '：' + r.txt + '\n已执行，不要重复。请用中文回复用户。' });
+        continue;
+      }
+      // 防漏调自动纠偏：长对话中若模型未调用任何工具却遇到明确操作口令或口头敷衍/拒绝幻觉，强力拉回真实调用工具！
+      if (!actions.length && !nudgedTool && text.trim() && (wantsTool || FAKE_REPLY_RE.test(text))) {
+        nudgedTool = true;
+        log('[ai] nudge missed tool call for:', userMsg.slice(0, 60));
+        msgs.push({ role: 'assistant', content: text });
+        msgs.push({ role: 'user', content: '[系统纠偏] 你刚才没有调用任何工具函数！用户本轮的新指令是「' + userMsg + '」，你完全具备调用工具直接操作电脑的能力（如 play_music / music_control / launch_app / window_control / set_volume / set_brightness / open_folder / search_files / web_search 等）。请立刻通过 tool_calls 调用对应工具真实执行，不要只回复文字，也不要谎称无法操作！' });
         continue;
       }
       if (text.trim()) return out(text.trim());

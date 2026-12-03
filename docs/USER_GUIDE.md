@@ -10,9 +10,10 @@
 
 ### 方式 1：普通用户一键安装（最简单，30 秒搞定）
 
-1. **下载安装包**
-   - 打开项目发布页：https://github.com/hfy925504732-sys/ClearDock/releases/latest
-   - 在页面底部 **Assets** 列表中点击下载 **`ClearDock-Setup-1.0.0-x64.exe`**（约 154 MB，已内置全部运行环境与本地 AI 景深模型，无需额外装任何依赖）。
+1. **下载安装包**（任选一条通道，最新链接统一维护在根目录 [`DOWNLOAD_LINKS.json`](../DOWNLOAD_LINKS.json)）
+   - **夸克网盘（国内高速，推荐）**：https://pan.quark.cn/s/919fa667c5f5
+   - **GitHub Releases（官方发布页）**：https://github.com/hfy925504732-sys/ClearDock/releases/latest
+   - 下载完成后得到 **`ClearDock-Setup-1.0.0-x64.exe`**（约 154 MB，已内置全部运行环境与本地 AI 景深模型，无需额外装任何依赖）。
 2. **双击安装**
    - 双击运行安装包（如 Windows Defender 提示未知发布者，点击「更多信息」→「仍要运行」即可，源码 100% 公开可审）。
    - 选择安装目录，点击「安装」。安装程序会自动完成：
@@ -96,13 +97,13 @@ npx electron .
 
 ---
 
-### 2. 磨砂玻璃启动台（Launchpad）
+### 2. 液态玻璃开始菜单
 
-![磨砂玻璃启动台](./guide-images/03-launchpad.jpg)
+![液态玻璃开始菜单](./guide-images/03-launchpad.jpg)
 
-- 点击 Dock 最左侧启动台图标（或按 `Ctrl + Alt + Space`）即可展开大面积磨砂玻璃应用网格。
-- 自动索引开始菜单、桌面快捷方式与 UWP 应用，支持智能分类标签、顶部关键词实时过滤与多页丝滑翻页。
-- 支持把任意应用直接拖拽到下方 Dock 栏固定，也支持手动添加自定义应用/脚本/目录快捷方式。
+- 点击 Dock 最左侧开始菜单图标，或**直接单按键盘 `Win` 键**（备用 `Ctrl + Alt + Space`）即可展开大面积液态玻璃开始菜单。
+- 自动索引已安装程序、桌面快捷方式与 UWP 应用，支持智能分类标签、顶部关键词实时过滤、自定义排序与顺滑翻页。
+- 支持把任意应用直接拖拽到下方 Dock 栏固定，支持右键菜单管理（固定/隐藏/卸载等），也支持手动添加自定义应用/脚本/目录快捷方式。
 
 ---
 
@@ -165,7 +166,7 @@ npx electron .
 | :--- | :--- | :---: |
 | **`Alt + Space`** | 全局呼出灵动胶囊搜索栏（全屏/最大化应用可用） | 支持自定义 / 双击 Ctrl |
 | **`Alt + V`** | 全局呼出剪贴板历史面板 | 支持自定义 / 关闭 |
-| **`Ctrl + Alt + Space`** | 呼出磨砂玻璃启动台（Launchpad） | 固定 |
+| **`Win` 键（备用 `Ctrl + Alt + Space`）** | 呼出液态玻璃开始菜单 | 原生接管 |
 | **`Ctrl + Alt + W`** | 快速显隐桌面小组件层 | 固定 |
 | **`Ctrl + Alt + Shift + T`** | 紧急恢复 Windows 原生任务栏与 Dock | 固定 |
 | **`Ctrl + Alt + Q`** | 安全退出澄台 ClearDock | 固定 |

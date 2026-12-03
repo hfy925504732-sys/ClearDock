@@ -1580,7 +1580,8 @@
         if (!card || !wrapEl || !body) continue;
         const r = wrapEl.getBoundingClientRect();
         if (r.width < 30 || r.height < 20) continue;
-        const sig = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+        const depthMode = inst.cfg?.depthMode || 'auto';
+        const sig = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)},${depthMode}`;
         const prev = DEPTH_CACHE.get(inst.id);
         // 同一位置已计算过（无论是前景遮挡还是纯天空无遮挡）不再重复闪烁重算
         if (!force && prev && prev.sig === sig) continue;
@@ -1591,7 +1592,7 @@
           await new Promise((res) => setTimeout(res, 95));
         }
         let res = null;
-        try { res = await g.sysDepthMask({ x: r.left, y: r.top, w: r.width, h: r.height, forceRefresh: !!forceRefreshWall }); } catch (_) {}
+        try { res = await g.sysDepthMask({ x: r.left, y: r.top, w: r.width, h: r.height, forceRefresh: !!forceRefreshWall, mode: depthMode }); } catch (_) {}
         if (hideForSnap) card.style.visibility = '';
         if (dragState) return;
         if (res && res.ok) {
